@@ -189,7 +189,15 @@ onMounted(() => {
   selectedDate.value = todayStr.value
 })
 
-// ===== 状态文字 =====
+// ===== 状态映射（van-tag）=====
+const getStatusTag = (status: AppointmentStatus) => {
+  const map: Record<AppointmentStatus, { type: 'success' | 'danger' | 'default' | 'primary'; text: string }> = {
+    completed: { type: 'success', text: '已完成' },
+    pending: { type: 'danger', text: '待服务' },
+    cancelled: { type: 'default', text: '已取消' },
+  }
+  return map[status]
+}
 const getStatusLabel = (status: AppointmentStatus) => {
   const map: Record<AppointmentStatus, { text: string; cls: string }> = {
     completed: { text: '已完成', cls: 'done' },
@@ -299,12 +307,9 @@ const getStatusLabel = (status: AppointmentStatus) => {
                 <div class="apt-name">{{ apt.customer }}</div>
                 <div class="apt-service">{{ apt.service }}</div>
               </div>
-              <div
-                class="apt-status"
-                :class="'status-' + getStatusLabel(apt.status).cls"
-              >
-                {{ getStatusLabel(apt.status).text }}
-              </div>
+              <van-tag :type="getStatusTag(apt.status).type" round size="small">
+                {{ getStatusTag(apt.status).text }}
+              </van-tag>
             </div>
           </XhCard>
         </div>

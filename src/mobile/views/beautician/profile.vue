@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import { showConfirmDialog, showToast } from 'vant'
 import { useUserStore } from '@mobile/store/user'
 import { storeToRefs } from 'pinia'
-import XhCard from '@mobile/components/XhCard.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -34,8 +33,8 @@ const beauticianInfo = computed(() => ({
 // 功能列表
 const menuItems = [
   { icon: 'calendar-o', title: '我的排班', path: '/beautician/schedule' },
-  { icon: 'orders-o', title: '服务记录', path: '' },
-  { icon: 'chart-trending-o', title: '业绩统计', path: '' },
+  { icon: 'records', title: '服务记录', path: '/beautician/service-records' },
+  { icon: 'chart-trending-o', title: '业绩统计', path: '/beautician/stats' },
   { icon: 'setting-o', title: '设置', path: '' },
 ]
 
@@ -67,7 +66,7 @@ const handleLogout = async () => {
 <template>
   <div class="profile-page">
     <!-- 用户信息卡片 -->
-    <XhCard class="user-card" :margin="false" :radius="'0 0 24px 24px'">
+    <div class="user-card">
       <div class="user-info">
         <div class="avatar-wrapper">
           <img
@@ -83,9 +82,7 @@ const handleLogout = async () => {
         <div class="user-detail">
           <div class="user-name">{{ userInfo?.name || '美容师' }}</div>
           <div class="user-phone">{{ displayPhone }}</div>
-          <div class="user-role">
-            <span class="role-tag">{{ roleText }}</span>
-          </div>
+          <span class="role-tag">{{ roleText }}</span>
         </div>
       </div>
 
@@ -106,7 +103,7 @@ const handleLogout = async () => {
           <div class="stat-label">服务次数</div>
         </div>
       </div>
-    </XhCard>
+    </div>
 
     <!-- 功能列表 -->
     <div class="menu-section">
@@ -133,23 +130,28 @@ const handleLogout = async () => {
     >
       退出登录
     </van-button>
+
+    <!-- 底部占位 -->
+    <div style="height: 40px"></div>
   </div>
 </template>
 
 <style scoped>
 .profile-page {
+  width: 100%;
   min-height: 100vh;
   background: var(--xh-bg);
-  padding-bottom: 40px;
+  overflow-x: hidden;
+  box-sizing: border-box;
 }
 
 /* 用户信息卡片 */
 .user-card {
-  background: linear-gradient(135deg, #ff6b81 0%, #ff8a9b 100%) !important;
-  box-shadow: none !important;
-  border-radius: 0 0 24px 24px !important;
-  margin: 0 !important;
-  padding: 24px 16px !important;
+  width: 100%;
+  background: linear-gradient(135deg, #ff6b81 0%, #ff8a9b 100%);
+  border-radius: 0 0 24px 24px;
+  padding: 24px 16px 20px;
+  box-sizing: border-box;
 }
 
 .user-info {
@@ -183,12 +185,16 @@ const handleLogout = async () => {
 .user-detail {
   flex: 1;
   color: #fff;
+  min-width: 0;
 }
 
 .user-name {
   font-size: 20px;
   font-weight: 600;
   margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .user-phone {
@@ -219,6 +225,7 @@ const handleLogout = async () => {
 .stat-item {
   text-align: center;
   color: #fff;
+  flex: 1;
 }
 
 .stat-value {
@@ -236,11 +243,14 @@ const handleLogout = async () => {
   width: 1px;
   height: 30px;
   background: rgba(255, 255, 255, 0.3);
+  flex-shrink: 0;
 }
 
 /* 功能列表 */
 .menu-section {
   padding: 24px 16px;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .menu-group {
@@ -262,9 +272,11 @@ const handleLogout = async () => {
 
 /* 退出登录按钮 */
 .logout-btn {
-  margin: 32px 16px;
+  margin: 0 16px;
   height: 48px;
   border-radius: 24px;
   font-size: 16px;
+  width: calc(100% - 32px);
+  box-sizing: border-box;
 }
 </style>

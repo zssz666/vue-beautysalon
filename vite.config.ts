@@ -20,6 +20,8 @@ export default defineConfig({
     alias: {
       '@': resolve(__dirname, './src'),
       '@mobile': resolve(__dirname, './src/mobile'),
+      '@admin': resolve(__dirname, './src/admin'),
+      '@shared': resolve(__dirname, './src/shared'),
     },
   },
 })

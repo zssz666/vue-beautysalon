@@ -48,8 +48,8 @@ const customerTabs = [
 const beauticianTabs = [
   { name: 'dashboard', text: '工作台', icon: 'wap-home-o', activeIcon: 'wap-home', paths: ['/beautician/dashboard'] },
   { name: 'schedule', text: '排班', icon: 'calendar-o', activeIcon: 'calendar', paths: ['/beautician/schedule'] },
-  { name: 'orders', text: '订单', icon: 'orders-o', activeIcon: 'orders', paths: ['/beautician/orders'] },
-  { name: 'profile', text: '我的', icon: 'user-o', activeIcon: 'user', paths: ['/beautician/profile'] },
+  { name: 'stats', text: '业绩', icon: 'chart-trending-o', activeIcon: 'chart-trending-o', paths: ['/beautician/stats'] },
+  { name: 'profile', text: '我的', icon: 'user-o', activeIcon: 'user', paths: ['/beautician/profile', '/beautician/service-records'] },
 ]
 
 // 根据角色获取 TabBar

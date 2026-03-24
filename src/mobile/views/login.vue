@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { showToast, Loading } from 'vant'
+import { showToast, showConfirmDialog } from 'vant'
 import { useUserStore } from '@mobile/store/user'
 import XhCard from '@mobile/components/XhCard.vue'
 
@@ -18,27 +18,29 @@ const isLoading = ref(false)
 onMounted(() => {
   if (userStore.isLoggedIn) {
     const role = userStore.checkRole()
+    // 管理员不允许进入移动端
+    if (role === 'admin') {
+      router.replace('/login')
+      return
+    }
     router.replace(role === 'beautician' ? '/beautician/dashboard' : '/customer/home')
   }
 })
 
 // 发送验证码
 const handleSendCode = () => {
-  // 手机号校验
   if (!/^1\d{10}$/.test(phone.value)) {
     showToast('请输入正确手机号')
     return
   }
-
   if (countdown.value > 0) return
 
   isSending.value = true
   setTimeout(() => {
     isSending.value = false
     countdown.value = 60
-    console.log('发送验证码到 ' + phone.value)
-    // 自动填入固定验证码
     code.value = '123456'
+    showToast('验证码已发送')
 
     const timer = setInterval(() => {
       countdown.value--
@@ -49,13 +51,11 @@ const handleSendCode = () => {
 
 // 登录
 const handleLogin = async () => {
-  // 手机号校验
   if (!/^1\d{10}$/.test(phone.value)) {
     showToast('请输入正确手机号')
     return
   }
 
-  // 验证码校验
   if (!code.value || code.value.length !== 6) {
     showToast('请输入6位验证码')
     return
@@ -65,12 +65,25 @@ const handleLogin = async () => {
 
   try {
     await userStore.login(phone.value, code.value)
-    showToast('登录成功')
 
     const role = userStore.checkRole()
+
+    // 管理员不允许登录移动端
+    if (role === 'admin') {
+      await userStore.logout()
+      await showConfirmDialog({
+        title: '权限提示',
+        message: '管理员账号请使用电脑访问后台管理系统',
+        confirmButtonText: '知道了',
+        showCancelButton: false,
+      })
+      return
+    }
+
+    showToast('登录成功')
     router.replace(role === 'beautician' ? '/beautician/dashboard' : '/customer/home')
   } catch (error) {
-    showToast('登录失败')
+    showToast('登录失败，请重试')
   } finally {
     isLoading.value = false
   }
@@ -88,7 +101,7 @@ const handleLogin = async () => {
 
     <!-- 标题 -->
     <div class="login-title">欢迎预约美丽服务</div>
-    <div class="login-subtitle">请先登录/注册</div>
+    <div class="login-subtitle">请先登录 / 注册</div>
 
     <!-- 表单区 -->
     <XhCard class="login-card" :margin="true" :radius="'16px'" :shadow="true">
@@ -149,6 +162,12 @@ const handleLogin = async () => {
 
     <!-- 底部提示 -->
     <div class="login-tip">未注册手机号验证后自动创建账号</div>
+
+    <!-- 管理员提示 -->
+    <div class="admin-tip">
+      <van-icon name="info-o" size="13" />
+      <span>管理员请使用电脑访问后台管理系统</span>
+    </div>
   </div>
 </template>
 
@@ -159,7 +178,6 @@ const handleLogin = async () => {
   padding-bottom: 40px;
 }
 
-/* 顶部图标 */
 .login-header {
   padding-top: 80px;
   display: flex;
@@ -177,7 +195,6 @@ const handleLogin = async () => {
   box-shadow: 0 4px 20px rgba(255, 107, 129, 0.3);
 }
 
-/* 标题 */
 .login-title {
   font-size: 24px;
   font-weight: 600;
@@ -193,7 +210,6 @@ const handleLogin = async () => {
   margin-top: 8px;
 }
 
-/* 表单卡片 */
 .login-card {
   margin: 32px 16px !important;
 }
@@ -217,7 +233,6 @@ const handleLogin = async () => {
   margin-right: 10px;
 }
 
-/* 登录按钮 */
 .login-btn {
   height: 48px;
   font-size: 16px;
@@ -228,11 +243,21 @@ const handleLogin = async () => {
   border-radius: 24px !important;
 }
 
-/* 底部提示 */
 .login-tip {
   text-align: center;
   font-size: 12px;
   color: var(--xh-text-secondary);
   margin-top: 20px;
+}
+
+.admin-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #c0c4cc;
+  margin-top: 12px;
+  padding: 0 16px;
 }
 </style>

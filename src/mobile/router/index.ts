@@ -39,7 +39,6 @@ const routes: RouteRecordRaw[] = [
     path: '/customer/orders',
     name: 'CustomerOrders',
     component: () => import('@mobile/views/customer/orders.vue'),
-    // 页面内已有自定义导航栏，避免与 App.vue 全局 van-nav-bar 重复
     meta: { title: '我的订单', hideNavBar: true },
   },
   {
@@ -100,6 +99,18 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@mobile/views/beautician/profile.vue'),
     meta: { title: '个人中心' },
   },
+  {
+    path: '/beautician/stats',
+    name: 'BeauticianStats',
+    component: () => import('@mobile/views/beautician/stats.vue'),
+    meta: { title: '业绩统计', hideNavBar: true },
+  },
+  {
+    path: '/beautician/service-records',
+    name: 'BeauticianServiceRecords',
+    component: () => import('@mobile/views/beautician/service-records.vue'),
+    meta: { title: '服务记录', hideNavBar: true },
+  },
 ]
 
 const router = createRouter({
@@ -109,32 +120,51 @@ const router = createRouter({
 
 // 路由守卫
 router.beforeEach((to, _from, next) => {
-  const token = localStorage.getItem('beauty_token')
-  const userInfoStr = localStorage.getItem('beauty_user_info')
-  const userInfo = userInfoStr ? JSON.parse(userInfoStr) : null
-  const userRole = userInfo?.role || null
-
-  // 访问 /login：如果已登录，根据 role 重定向到对应首页
+  // 访问 /login：已登录根据 role 重定向，否则放行
   if (to.path === '/login') {
-    if (token && userRole) {
-      if (userRole === 'beautician') {
-        next('/beautician/dashboard')
-      } else {
-        next('/customer/home')
-      }
-      return
+    const token = localStorage.getItem('beauty_token')
+    const userInfoStr = localStorage.getItem('beauty_user_info')
+    if (token && userInfoStr) {
+      try {
+        const userInfo = JSON.parse(userInfoStr)
+        if (userInfo.role === 'admin') {
+          // 管理员强制退出移动端
+          next('/login')
+          return
+        }
+        if (userInfo.role === 'beautician') {
+          next('/beautician/dashboard')
+        } else {
+          next('/customer/home')
+        }
+        return
+      } catch {}
     }
     next()
     return
   }
 
-  // 未登录，跳转到登录页
+  // 未登录，跳转登录页
+  const token = localStorage.getItem('beauty_token')
+  const userInfoStr = localStorage.getItem('beauty_user_info')
+
   if (!token) {
     next('/login')
     return
   }
 
-  // 权限控制：顾客不能访问美容师页面，美容师不能访问顾客页面
+  let userRole: string = 'customer'
+  try {
+    userRole = JSON.parse(userInfoStr || '{}').role || 'customer'
+  } catch {}
+
+  // 管理员禁止进入移动端
+  if (userRole === 'admin') {
+    next('/login')
+    return
+  }
+
+  // 角色路由隔离
   const isCustomerRoute = to.path.startsWith('/customer')
   const isBeauticianRoute = to.path.startsWith('/beautician')
 

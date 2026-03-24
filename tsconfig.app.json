@@ -6,7 +6,9 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"],
-      "@mobile/*": ["src/mobile/*"]
+      "@mobile/*": ["src/mobile/*"],
+      "@admin/*": ["src/admin/*"],
+      "@shared/*": ["src/shared/*"]
     },
 
     /* Linting */
