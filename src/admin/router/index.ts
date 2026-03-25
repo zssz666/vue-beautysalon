@@ -50,6 +50,18 @@ const router = createRouter({
           meta: { title: '预约管理' },
         },
         {
+          path: 'schedule',
+          name: 'AdminSchedule',
+          component: () => import('@admin/views/schedule.vue'),
+          meta: { title: '排班管理' },
+        },
+        {
+          path: 'product-orders',
+          name: 'AdminProductOrders',
+          component: () => import('@admin/views/product-orders.vue'),
+          meta: { title: '商品订单' },
+        },
+        {
           path: 'products',
           name: 'AdminProducts',
           component: () => import('@admin/views/products.vue'),

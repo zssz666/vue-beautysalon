@@ -191,21 +191,6 @@ onMounted(() => {
 
 // ===== 状态映射（van-tag）=====
 const getStatusTag = (status: AppointmentStatus) => {
-  const map: Record<AppointmentStatus, { type: 'success' | 'danger' | 'default' | 'primary'; text: string }> = {
-    completed: { type: 'success', text: '已完成' },
-    pending: { type: 'danger', text: '待服务' },
-    cancelled: { type: 'default', text: '已取消' },
-  }
-  return map[status]
-}
-const getStatusLabel = (status: AppointmentStatus) => {
-  const map: Record<AppointmentStatus, { text: string; cls: string }> = {
-    completed: { text: '已完成', cls: 'done' },
-    pending: { text: '待服务', cls: 'pending' },
-    cancelled: { text: '已取消', cls: 'cancelled' },
-  }
-  return map[status]
-}
 </script>
 
 <template>
@@ -244,7 +229,6 @@ const getStatusLabel = (status: AppointmentStatus) => {
           :key="item.dateStr"
           class="date-cell"
           :class="{
-            'is-today': item.isToday && !selectedDate.startsWith(String(currentYear) + '-' + String(currentMonth).padStart(2, '0')),
             'is-selected': selectedDate === item.dateStr,
             'is-past': item.isPast,
             'has-orders': item.status === 'has_orders',
@@ -690,29 +674,6 @@ const getStatusLabel = (status: AppointmentStatus) => {
 .apt-service {
   font-size: 12px;
   color: #999;
-}
-
-.apt-status {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 10px;
-  flex-shrink: 0;
-}
-
-.apt-status.status-done {
-  background: rgba(7, 193, 96, 0.1);
-  color: #07c160;
-}
-
-.apt-status.status-pending {
-  background: rgba(255, 107, 129, 0.1);
-  color: var(--xh-primary);
-}
-
-.apt-status.status-cancelled {
-  background: #f5f5f5;
-  color: #bbb;
-  text-decoration: line-through;
 }
 
 /* 底部申请调休按钮 */

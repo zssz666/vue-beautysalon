@@ -40,6 +40,16 @@
             <template #title>预约管理</template>
           </el-menu-item>
 
+          <el-menu-item index="/admin/schedule" @click="go('/admin/schedule')">
+            <el-icon><Timer /></el-icon>
+            <template #title>排班管理</template>
+          </el-menu-item>
+
+          <el-menu-item index="/admin/product-orders" @click="go('/admin/product-orders')">
+            <el-icon><ShoppingCart /></el-icon>
+            <template #title>商品订单</template>
+          </el-menu-item>
+
           <el-menu-item index="/admin/products" @click="go('/admin/products')">
             <el-icon><Goods /></el-icon>
             <template #title>商品管理</template>
@@ -113,6 +123,7 @@ import { useRouter, useRoute } from 'vue-router'
 import {
   DataLine, User, Service, Calendar, Goods, TrendCharts,
   Fold, Expand, FullScreen, ArrowDown, SwitchButton, Shop,
+  Timer, ShoppingCart,
 } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 
@@ -139,6 +150,8 @@ const menuTitleMap: Record<string, string> = {
   '/admin/beauticians': '美容师管理',
   '/admin/services': '服务项目管理',
   '/admin/appointments': '预约管理',
+  '/admin/schedule': '排班管理',
+  '/admin/product-orders': '商品订单',
   '/admin/products': '商品管理',
   '/admin/statistics': '数据统计',
 }

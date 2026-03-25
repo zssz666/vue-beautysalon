@@ -3,9 +3,11 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { showToast, showConfirmDialog } from 'vant'
 import XhNavBar from '@mobile/components/XhNavBar.vue'
+import { useCustomerOrderStore } from '@mobile/store/customer-order'
 
 const router = useRouter()
 const route = useRoute()
+const orderStore = useCustomerOrderStore()
 
 // 当前步骤
 const currentStep = ref(1)
@@ -20,6 +22,7 @@ const selectedBeautician = ref<any>(null)
 const showConfirm = ref(false)
 const isSubmitting = ref(false)
 const submitSuccess = ref(false)
+const bookingRemark = ref('')
 
 // 步骤对应的标题
 const stepTitles = ['确认服务', '选择时间', '选择美容师']
@@ -246,6 +249,24 @@ const submitBooking = async () => {
 
   await new Promise((resolve) => setTimeout(resolve, 1500))
 
+  // 保存订单数据到 store
+  orderStore.orders.unshift({
+    id: `ORDER${Date.now()}`,
+    serviceName: selectedService.value?.title || '',
+    beauticianName: selectedBeautician.value?.name || '',
+    beauticianAvatar: selectedBeautician.value?.avatar || '',
+    serviceImage: selectedService.value?.image || '',
+    price: selectedService.value?.price || 0,
+    status: 'pending_service' as const,
+    appointmentDate: selectedDate.value
+      ? `${selectedDate.value.date.getMonth() + 1}月${selectedDate.value.date.getDate()}日`
+      : '',
+    appointmentTime: selectedTime.value || '',
+    createTime: new Date().toISOString().split('T')[0],
+    remark: bookingRemark.value,
+    modifyRecords: [],
+  })
+
   isSubmitting.value = false
   submitSuccess.value = true
 
@@ -279,9 +300,6 @@ const selectedTimeText = computed(() => {
   const day = selectedDate.value.date.getDate()
   return `${month}月${day}日 ${selectedTime.value}`
 })
-
-// 可预约文案
-// getAvailableText (后续根据选择的时间和美容师可用性动态显示)
 </script>
 
 <template>
@@ -504,6 +522,19 @@ const selectedTimeText = computed(() => {
                 <span class="info-label">应付金额</span>
                 <span class="info-price">¥{{ selectedService?.price }}</span>
               </div>
+              <div class="info-item remark">
+                <span class="info-label">备注</span>
+              </div>
+              <van-field
+                v-model="bookingRemark"
+                type="textarea"
+                rows="2"
+                autosize
+                placeholder="如有特殊需求请备注，如：对光敏感、过敏体质等"
+                maxlength="100"
+                show-word-limit
+                class="remark-field"
+              />
             </div>
 
             <div class="confirm-actions">
@@ -1141,6 +1172,28 @@ const selectedTimeText = computed(() => {
   font-size: 14px;
   color: #333;
   font-weight: 500;
+}
+
+.info-item.remark {
+  padding-bottom: 0;
+}
+
+.info-item.remark .info-label {
+  font-size: 14px;
+  color: #333;
+  font-weight: 500;
+}
+
+.remark-field {
+  margin-top: 8px;
+  background: #f7f8fa;
+  border-radius: 8px;
+  padding: 10px 12px !important;
+}
+
+:deep(.remark-field .van-field__control) {
+  font-size: 13px;
+  color: #666;
 }
 
 .info-price {

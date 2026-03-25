@@ -1,179 +1,217 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { useCustomerOrderStore } from '@mobile/store/customer-order'
+import { storeToRefs } from 'pinia'
 import { showToast, showConfirmDialog } from 'vant'
 
 const router = useRouter()
+const orderStore = useCustomerOrderStore()
+const { filteredOrders } = storeToRefs(orderStore)
+const { activeTab } = storeToRefs(orderStore)
 
-// Tab 标签
 const tabs = ['全部', '进行中', '已完成']
-const activeTab = ref(0)
 
-// 刷新状态
+// 下拉刷新
 const refreshing = ref(false)
+const onRefresh = () => {
+  setTimeout(() => {
+    refreshing.value = false
+    showToast('刷新成功')
+  }, 1000)
+}
 
-// 评价弹窗
+// 取消订单
+const cancelOrder = async (id: string, serviceName: string) => {
+  try {
+    await showConfirmDialog({
+      title: '确认取消',
+      message: `确定取消【${serviceName}】的预约吗？`,
+      confirmButtonColor: '#ff6b81',
+    })
+    orderStore.cancelOrder(id)
+    showToast('已取消预约')
+  } catch {
+    // 用户取消
+  }
+}
+
+// 去支付
+const goToPay = (id: string) => {
+  showToast(`即将跳转到支付页面，订单号：${id}`)
+}
+
+// 打开评价弹窗
 const showReviewPopup = ref(false)
 const currentOrderForReview = ref<any>(null)
-
-// 评价表单
-const reviewForm = ref({
-  serviceRating: 5,
-  skillRating: 5,
-  content: '',
-})
-
-// 订单状态类型
-type OrderStatus = 'pending_payment' | 'pending_service' | 'in_service' | 'completed' | 'cancelled'
-
-// 订单数据接口
-interface Order {
-  id: string
-  serviceName: string
-  beauticianName: string
-  beauticianAvatar: string
-  serviceImage: string
-  price: number
-  status: OrderStatus
-  appointmentDate: string
-  appointmentTime: string
-  createTime: string
-  isReviewed?: boolean
+const reviewForm = ref({ serviceRating: 5, skillRating: 5, content: '' })
+const openReviewPopup = (order: any) => {
+  currentOrderForReview.value = order
+  reviewForm.value = { serviceRating: 5, skillRating: 5, content: '' }
+  showReviewPopup.value = true
 }
 
-// Mock 订单数据
-const ordersData: Order[] = [
-  {
-    id: 'ORDER20260325001',
-    serviceName: '深层清洁',
-    beauticianName: 'Alice',
-    beauticianAvatar: 'https://i.pravatar.cc/100?img=1',
-    serviceImage: 'https://images.unsplash.com/photo-1616394584738-fc6e612e71b9?w=300&h=400&fit=crop',
-    price: 299,
-    status: 'pending_service',
-    appointmentDate: '3月25日',
-    appointmentTime: '14:00',
-    createTime: '2026-03-23',
-  },
-  {
-    id: 'ORDER20260324002',
-    serviceName: '肩颈SPA',
-    beauticianName: 'Bella',
-    beauticianAvatar: 'https://i.pravatar.cc/100?img=5',
-    serviceImage: 'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=300&h=400&fit=crop',
-    price: 399,
-    status: 'in_service',
-    appointmentDate: '3月24日',
-    appointmentTime: '10:00',
-    createTime: '2026-03-22',
-  },
-  {
-    id: 'ORDER20260320003',
-    serviceName: '日式美甲',
-    beauticianName: 'Cathy',
-    beauticianAvatar: 'https://i.pravatar.cc/100?img=8',
-    serviceImage: 'https://images.unsplash.com/photo-1604654894610-df63bc536371?w=300&h=400&fit=crop',
-    price: 199,
-    status: 'completed',
-    appointmentDate: '3月20日',
-    appointmentTime: '16:00',
-    createTime: '2026-03-18',
-    isReviewed: false,
-  },
-  {
-    id: 'ORDER20260322004',
-    serviceName: '玻尿酸补水',
-    beauticianName: 'Alice',
-    beauticianAvatar: 'https://i.pravatar.cc/100?img=1',
-    serviceImage: 'https://images.unsplash.com/photo-1570194065650-d99fb4b38b15?w=300&h=400&fit=crop',
-    price: 599,
-    status: 'pending_payment',
-    appointmentDate: '3月26日',
-    appointmentTime: '11:00',
-    createTime: '2026-03-22',
-  },
-  {
-    id: 'ORDER20260315005',
-    serviceName: '面部护理',
-    beauticianName: 'Diana',
-    beauticianAvatar: 'https://i.pravatar.cc/100?img=10',
-    serviceImage: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=300&h=400&fit=crop',
-    price: 459,
-    status: 'completed',
-    appointmentDate: '3月15日',
-    appointmentTime: '15:00',
-    createTime: '2026-03-10',
-    isReviewed: true,
-  },
-  {
-    id: 'ORDER20260310006',
-    serviceName: '全身按摩',
-    beauticianName: 'Eve',
-    beauticianAvatar: 'https://i.pravatar.cc/100?img=12',
-    serviceImage: 'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=300&h=400&fit=crop',
-    price: 699,
-    status: 'cancelled',
-    appointmentDate: '3月10日',
-    appointmentTime: '09:00',
-    createTime: '2026-03-08',
-  },
+// 提交评价
+const submitReview = () => {
+  if (!reviewForm.value.serviceRating) { showToast('请评分服务态度'); return }
+  if (!reviewForm.value.skillRating) { showToast('请评分专业技能'); return }
+  if (!reviewForm.value.content.trim()) { showToast('请输入评价内容'); return }
+  if (currentOrderForReview.value) {
+    orderStore.markReviewed(currentOrderForReview.value.id)
+  }
+  showReviewPopup.value = false
+  showToast('评价成功，感谢您的反馈！')
+}
+
+// 删除订单
+const deleteOrder = async (id: string) => {
+  try {
+    await showConfirmDialog({
+      title: '确认删除',
+      message: '确定删除该订单吗？删除后不可恢复。',
+      confirmButtonColor: '#ff6b81',
+    })
+    orderStore.deleteOrder(id)
+    showToast('订单已删除')
+  } catch {}
+}
+
+// 再次预约
+const rebook = (serviceName: string) => {
+  showToast(`即将预约【${serviceName}】`)
+  router.push('/customer/booking')
+}
+
+// 跳转到订单详情
+const goToDetail = (id: string) => {
+  router.push(`/customer/order/${id}`)
+}
+
+// ========== 申请修改弹窗 ==========
+const showModifyPopup = ref(false)
+const currentModifyOrder = ref<any>(null)
+const modifyType = ref('time')
+const modifyNewTime = ref('')
+const modifyNewService = ref('')
+const modifyRemark = ref('')
+const modifyOtherContent = ref('')
+const modifyReason = ref('')
+const modifyLoading = ref(false)
+const showServicePicker = ref(false)
+
+const modifyTypeOptions = [
+  { text: '修改时间', value: 'time' },
+  { text: '修改服务项目', value: 'service' },
+  { text: '其他', value: 'other' },
 ]
 
-// 订单列表（响应式）
-const orders = ref<Order[]>([...ordersData])
+const serviceOptions = [
+  { text: '深层清洁', value: '深层清洁' },
+  { text: '肩颈SPA', value: '肩颈SPA' },
+  { text: '玻尿酸补水', value: '玻尿酸补水' },
+  { text: '面部护理', value: '面部护理' },
+  { text: '精油按摩', value: '精油按摩' },
+]
 
-// 状态列表（进行中）
-const ongoingStatuses: OrderStatus[] = ['pending_payment', 'pending_service', 'in_service']
-
-// 根据标签筛选订单
-const filteredOrders = computed(() => {
-  if (activeTab.value === 0) {
-    return orders.value
-  } else if (activeTab.value === 1) {
-    return orders.value.filter((order) => ongoingStatuses.includes(order.status))
-  } else {
-    return orders.value.filter((order) => order.status === 'completed' || order.status === 'cancelled')
+const onServiceConfirm = ({ selectedOptions }: { selectedOptions: Array<{ text: string; value: string }> }) => {
+  if (selectedOptions && selectedOptions.length > 0) {
+    modifyNewService.value = selectedOptions[0].text
   }
-})
-
-// 状态显示文本
-const getStatusText = (status: OrderStatus) => {
-  const statusMap: Record<OrderStatus, string> = {
-    pending_payment: '待付款',
-    pending_service: '待服务',
-    in_service: '进行中',
-    completed: '已完成',
-    cancelled: '已取消',
-  }
-  return statusMap[status]
+  showServicePicker.value = false
 }
 
-// 状态样式类
-const getStatusClass = (status: OrderStatus) => {
-  const classMap: Record<OrderStatus, string> = {
-    pending_payment: 'status-pending',
-    pending_service: 'status-pending',
-    in_service: 'status-progress',
-    completed: 'status-completed',
+const openModifyPopup = (order: any) => {
+  currentModifyOrder.value = order
+  modifyType.value = 'time'
+  modifyNewTime.value = order.appointmentTime
+  modifyNewService.value = order.serviceName
+  modifyRemark.value = order.remark || ''
+  modifyOtherContent.value = ''
+  modifyReason.value = ''
+  showModifyPopup.value = true
+}
+
+const closeModifyPopup = () => {
+  showModifyPopup.value = false
+  currentModifyOrder.value = null
+}
+
+const modifyOrderDirect = async () => {
+  if (!currentModifyOrder.value) return
+
+  modifyLoading.value = true
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    const newValue =
+      modifyType.value === 'time'
+        ? modifyNewTime.value
+        : modifyType.value === 'service'
+          ? modifyNewService.value
+          : modifyOtherContent.value
+    orderStore.modifyOrder(currentModifyOrder.value.id, modifyType.value, newValue, modifyRemark.value)
+    // 如果备注有更新，同时更新订单备注
+    if (modifyRemark.value !== (currentModifyOrder.value.remark || '')) {
+      orderStore.updateOrderRemark(currentModifyOrder.value.id, modifyRemark.value)
+    }
+    showToast('修改成功！')
+    closeModifyPopup()
+  } finally {
+    modifyLoading.value = false
+  }
+}
+
+// 操作按钮点击
+const handleAction = (order: any, action: string) => {
+  switch (action) {
+    case 'cancel':
+      cancelOrder(order.id, order.serviceName)
+      break
+    case 'pay':
+      goToPay(order.id)
+      break
+    case 'modify':
+      openModifyPopup(order)
+      break
+    case 'review':
+      openReviewPopup(order)
+      break
+    case 'delete':
+      deleteOrder(order.id)
+      break
+    case 'rebook':
+      rebook(order.serviceName)
+      break
+  }
+}
+
+// 状态文字和样式
+const getStatusText = (status: string) => {
+  const map: Record<string, string> = {
+    pending_payment: '待付款', pending_service: '待服务',
+    in_service: '进行中', completed: '已完成', cancelled: '已取消',
+  }
+  return map[status] || status
+}
+
+const getStatusClass = (status: string) => {
+  const map: Record<string, string> = {
+    pending_payment: 'status-pending', pending_service: 'status-pending',
+    in_service: 'status-progress', completed: 'status-completed',
     cancelled: 'status-cancelled',
   }
-  return classMap[status]
+  return map[status] || ''
 }
 
-// 是否有操作按钮
-const hasActionButtons = (order: Order) => {
-  return ['pending_payment', 'pending_service', 'in_service', 'completed', 'cancelled'].includes(order.status)
-}
-
-// 获取按钮配置
-const getActionButtons = (order: Order) => {
+const getActionButtons = (order: any) => {
   const buttons: { text: string; type: string; action: string }[] = []
-
   if (order.status === 'pending_payment') {
     buttons.push({ text: '取消', type: 'default', action: 'cancel' })
     buttons.push({ text: '去支付', type: 'primary', action: 'pay' })
-  } else if (order.status === 'pending_service') {
+    } else if (order.status === 'pending_service') {
     buttons.push({ text: '取消预约', type: 'default', action: 'cancel' })
+    buttons.push({ text: '修改订单', type: 'default', action: 'modify' })
+  } else if (order.status === 'in_service') {
+    // 进行中无操作按钮
   } else if (order.status === 'completed' && !order.isReviewed) {
     buttons.push({ text: '评价', type: 'primary', action: 'review' })
     buttons.push({ text: '再次预约', type: 'default', action: 'rebook' })
@@ -183,117 +221,7 @@ const getActionButtons = (order: Order) => {
     buttons.push({ text: '删除订单', type: 'default', action: 'delete' })
     buttons.push({ text: '再次预约', type: 'primary', action: 'rebook' })
   }
-
   return buttons
-}
-
-// 下拉刷新
-const onRefresh = () => {
-  setTimeout(() => {
-    refreshing.value = false
-    showToast('刷新成功')
-  }, 1000)
-}
-
-// 取消订单
-const cancelOrder = async (order: Order) => {
-  try {
-    await showConfirmDialog({
-      title: '确认取消',
-      message: `确定取消【${order.serviceName}】的预约吗？`,
-      confirmButtonColor: '#ff6b81',
-    })
-    order.status = 'cancelled'
-    showToast('已取消预约')
-  } catch {
-    // 用户取消
-  }
-}
-
-// 去支付
-const goToPay = (order: Order) => {
-  showToast(`即将跳转到支付页面，订单号：${order.id}`)
-  // router.push('/customer/pay?orderId=' + order.id)
-}
-
-// 打开评价弹窗
-const openReviewPopup = (order: Order) => {
-  currentOrderForReview.value = order
-  reviewForm.value = {
-    serviceRating: 5,
-    skillRating: 5,
-    content: '',
-  }
-  showReviewPopup.value = true
-}
-
-// 提交评价
-const submitReview = () => {
-  if (!reviewForm.value.serviceRating) {
-    showToast('请评分服务态度')
-    return
-  }
-  if (!reviewForm.value.skillRating) {
-    showToast('请评分专业技能')
-    return
-  }
-  if (!reviewForm.value.content.trim()) {
-    showToast('请输入评价内容')
-    return
-  }
-
-  // 模拟提交
-  if (currentOrderForReview.value) {
-    currentOrderForReview.value.isReviewed = true
-  }
-
-  showReviewPopup.value = false
-  showToast('评价成功，感谢您的反馈！')
-}
-
-// 删除订单
-const deleteOrder = async (order: Order) => {
-  try {
-    await showConfirmDialog({
-      title: '确认删除',
-      message: '确定删除该订单吗？删除后不可恢复。',
-      confirmButtonColor: '#ff6b81',
-    })
-    const index = orders.value.findIndex((o) => o.id === order.id)
-    if (index > -1) {
-      orders.value.splice(index, 1)
-    }
-    showToast('订单已删除')
-  } catch {
-    // 用户取消
-  }
-}
-
-// 再次预约
-const rebook = (order: Order) => {
-  showToast(`即将预约【${order.serviceName}】`)
-  router.push('/customer/booking')
-}
-
-// 操作按钮点击
-const handleAction = (order: Order, action: string) => {
-  switch (action) {
-    case 'cancel':
-      cancelOrder(order)
-      break
-    case 'pay':
-      goToPay(order)
-      break
-    case 'review':
-      openReviewPopup(order)
-      break
-    case 'delete':
-      deleteOrder(order)
-      break
-    case 'rebook':
-      rebook(order)
-      break
-  }
 }
 </script>
 
@@ -340,6 +268,7 @@ const handleAction = (order: Order, action: string) => {
             v-for="order in filteredOrders"
             :key="order.id"
             class="order-card"
+            @click="goToDetail(order.id)"
           >
             <!-- 订单头部 -->
             <div class="order-header">
@@ -366,7 +295,7 @@ const handleAction = (order: Order, action: string) => {
             </div>
 
             <!-- 订单底部 -->
-            <div class="order-footer">
+            <div class="order-footer" @click.stop>
               <div class="order-price">
                 <span class="price-symbol">¥</span>
                 <span class="price-value">{{ order.price }}</span>
@@ -449,6 +378,119 @@ const handleAction = (order: Order, action: string) => {
         >
           提交评价
         </van-button>
+      </div>
+    </van-popup>
+
+    <!-- 申请修改弹窗 -->
+    <van-popup
+      v-model:show="showModifyPopup"
+      position="bottom"
+      round
+      :style="{ maxHeight: '85vh' }"
+    >
+      <div class="modify-popup">
+        <div class="popup-header">
+          <span class="popup-title">修改订单</span>
+          <van-icon name="cross" size="20" @click="closeModifyPopup" />
+        </div>
+
+        <div class="popup-content">
+          <!-- 修改类型 -->
+          <div class="form-section">
+            <div class="form-label">修改类型</div>
+            <van-radio-group v-model="modifyType" direction="horizontal">
+              <van-radio v-for="opt in modifyTypeOptions" :key="opt.value" :name="opt.value">
+                {{ opt.text }}
+              </van-radio>
+            </van-radio-group>
+          </div>
+
+          <!-- 原信息展示 -->
+          <div class="form-section">
+            <div class="form-label">原订单信息</div>
+            <div class="original-info">
+              <div class="info-item">
+                <span class="info-label">服务项目：</span>
+                <span class="info-value">{{ currentModifyOrder?.serviceName }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">预约时间：</span>
+                <span class="info-value">{{ currentModifyOrder?.appointmentDate }} {{ currentModifyOrder?.appointmentTime }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 新信息输入 -->
+          <div class="form-section">
+            <div class="form-label">
+              {{ modifyType === 'time' ? '新预约时间' : '修改内容' }}
+            </div>
+            <van-field
+              v-if="modifyType === 'time'"
+              v-model="modifyNewTime"
+              type="textarea"
+              rows="1"
+              autosize
+              placeholder="请输入新预约时间，如 15:00"
+            />
+            <van-field
+              v-else-if="modifyType === 'service'"
+              v-model="modifyNewService"
+              is-link
+              readonly
+              placeholder="请选择新服务项目"
+              @click="showServicePicker = true"
+            />
+            <van-field
+              v-else
+              v-model="modifyOtherContent"
+              type="textarea"
+              rows="2"
+              autosize
+              placeholder="请详细说明修改内容"
+            />
+          </div>
+
+          <!-- 备注 -->
+          <div class="form-section">
+            <div class="form-label">备注（选填）</div>
+            <van-field
+              v-model="modifyRemark"
+              type="textarea"
+              rows="2"
+              autosize
+              placeholder="如有特殊需求请备注，如：对光敏感、过敏体质等"
+              maxlength="100"
+              show-word-limit
+            />
+          </div>
+        </div>
+
+        <!-- 服务选择器 -->
+        <van-popup v-model:show="showServicePicker" position="bottom">
+          <van-picker
+            :columns="serviceOptions"
+            @confirm="onServiceConfirm"
+            @cancel="showServicePicker = false"
+          />
+        </van-popup>
+
+        <!-- 底部按钮 -->
+        <div class="popup-footer">
+          <van-button round size="large" class="btn-cancel" @click="closeModifyPopup">
+            取消
+          </van-button>
+          <van-button
+            round
+            size="large"
+            type="primary"
+            class="btn-submit"
+            :loading="modifyLoading"
+            @click="modifyOrderDirect"
+          >
+            提交修改
+          </van-button>
+        </div>
       </div>
     </van-popup>
   </div>
@@ -599,6 +641,7 @@ const handleAction = (order: Order, action: string) => {
   background: rgba(153, 153, 153, 0.1);
   color: #999;
 }
+
 
 .order-id {
   font-size: 11px;
@@ -812,6 +855,100 @@ const handleAction = (order: Order, action: string) => {
   font-size: 16px;
   font-weight: 600;
   background: linear-gradient(135deg, #ff6b81 0%, #ff8a9b 100%) !important;
+  border: none !important;
+}
+
+/* 申请修改弹窗 */
+.modify-popup {
+  background: #f7f8fa;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.modify-popup .popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  background: #fff;
+  border-bottom: 1px solid #ebedf0;
+}
+
+.modify-popup .popup-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #323233;
+}
+
+.modify-popup .popup-content {
+  padding: 16px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.modify-popup .form-section {
+  margin-bottom: 16px;
+  background: #fff;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.modify-popup .form-label {
+  font-size: 14px;
+  color: #646566;
+  margin-bottom: 10px;
+}
+
+.modify-popup .form-label.required {
+  font-weight: 500;
+}
+
+.modify-popup .required-star {
+  color: #ee0a24;
+}
+
+.modify-popup .original-info {
+  background: #f7f8fa;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.modify-popup .info-item {
+  display: flex;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.modify-popup .info-item:last-child {
+  margin-bottom: 0;
+}
+
+.modify-popup .info-label {
+  color: #969799;
+  flex-shrink: 0;
+}
+
+.modify-popup .info-value {
+  color: #323233;
+}
+
+.modify-popup .popup-footer {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border-top: 1px solid #ebedf0;
+}
+
+.modify-popup .btn-cancel {
+  flex: 1;
+  background: #f2f3f5 !important;
+  border: none !important;
+  color: #646566 !important;
+}
+
+.modify-popup .btn-submit {
+  flex: 1;
+  background: linear-gradient(135deg, #ff6b81, #ff8e9e) !important;
   border: none !important;
 }
 </style>

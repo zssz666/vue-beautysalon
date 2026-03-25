@@ -51,7 +51,6 @@ const productOrder = {
 const menuItems = [
   { icon: 'star-o', title: '我的收藏', action: '收藏' },
   { icon: 'location-o', title: '收货地址', action: '地址' },
-  { icon: 'service-o', title: '联系客服', action: '客服' },
   { icon: 'setting-o', title: '设置', action: '设置' },
 ]
 
