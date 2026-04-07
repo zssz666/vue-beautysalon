@@ -95,12 +95,12 @@ const modifyOrderDirect = async () => {
 const getStatusConfig = (status: string) => {
   const configMap: Record<string, { icon: string; text: string; color: string; bgColor: string }> = {
     pending_payment: { icon: 'balance-o', text: '待付款', color: '#ff976a', bgColor: 'rgba(255, 151, 106, 0.1)' },
-    pending_service: { icon: 'clock-o', text: '待服务', color: '#ff6b81', bgColor: 'rgba(255, 107, 129, 0.1)' },
-    in_service: { icon: 'play-circle-o', text: '进行中', color: '#ff9f43', bgColor: 'rgba(255, 159, 67, 0.1)' },
-    completed: { icon: 'passed', text: '已完成', color: '#07c160', bgColor: 'rgba(7, 193, 96, 0.1)' },
+    pending_confirm: { icon: 'clock-o', text: '待美容师确认', color: '#ff9f43', bgColor: 'rgba(255, 159, 67, 0.1)' },
+    confirmed: { icon: 'passed', text: '已确认，请准时到店', color: '#07c160', bgColor: 'rgba(7, 193, 96, 0.1)' },
+    completed: { icon: 'checked', text: '已完成', color: '#07c160', bgColor: 'rgba(7, 193, 96, 0.1)' },
     cancelled: { icon: 'close', text: '已取消', color: '#999', bgColor: 'rgba(153, 153, 153, 0.1)' },
   }
-  return configMap[status] || configMap.pending_service
+  return configMap[status] || configMap.pending_confirm
 }
 
 const statusConfig = computed(() =>
@@ -331,19 +331,16 @@ const submitReview = () => {
           去支付
         </van-button>
       </template>
-      <!-- 待服务 -->
-      <template v-else-if="orderData.status === 'pending_service'">
+      <!-- 待美容师确认 -->
+      <template v-else-if="orderData.status === 'pending_confirm'">
         <van-button round size="large" plain class="btn-cancel" @click="cancelOrder">
           取消预约
         </van-button>
-        <van-button round size="large" plain class="btn-modify" @click="openModifyPopup">
-          修改订单
-        </van-button>
       </template>
-      <!-- 进行中 -->
-      <template v-else-if="orderData.status === 'in_service'">
+      <!-- 已确认，待服务 -->
+      <template v-else-if="orderData.status === 'confirmed'">
         <van-button round size="large" plain disabled class="btn-disabled">
-          服务进行中，请耐心等待
+          已确认，请准时到店
         </van-button>
       </template>
       <!-- 已完成 -->

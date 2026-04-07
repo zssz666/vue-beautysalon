@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 
-export type CustomerOrderStatus = 'pending_payment' | 'pending_service' | 'in_service' | 'completed' | 'cancelled'
+export type CustomerOrderStatus = 'pending_payment' | 'pending_confirm' | 'confirmed' | 'completed' | 'cancelled'
 
 export interface CustomerModifyRecord {
   id: string
@@ -10,6 +10,15 @@ export interface CustomerModifyRecord {
   newValue: string
   reason: string
   updatedAt?: string
+}
+
+export interface CustomerServiceRecord {
+  actualDuration: number
+  usedProducts: string
+  remark: string
+  skinCondition: string
+  nextSuggestion: string
+  createdAt: string
 }
 
 export interface CustomerOrder {
@@ -26,11 +35,12 @@ export interface CustomerOrder {
   isReviewed?: boolean
   remark?: string
   modifyRecords: CustomerModifyRecord[]
+  serviceRecord?: CustomerServiceRecord
 }
 
 export const useCustomerOrderStore = defineStore('customerOrder', () => {
-  // Tab 筛选状态（0=全部, 1=进行中, 2=已完成）
-  const activeTab = ref(0)
+  // Tab 筛选状态（'all'=全部, 'pending_confirm'=待确认, 'confirmed'=已确认, 'completed'=已完成）
+  const activeTab = ref('all')
 
   // Mock 订单数据
   const orders = ref<CustomerOrder[]>([
@@ -41,7 +51,7 @@ export const useCustomerOrderStore = defineStore('customerOrder', () => {
       beauticianAvatar: 'https://images.unsplash.com/photo-1594744803329-e58b31de8bf5?w=200&h=200&fit=crop',
       serviceImage: 'https://images.unsplash.com/photo-1616394584738-fc6e612e71b9?w=300&h=400&fit=crop',
       price: 299,
-      status: 'pending_service',
+      status: 'pending_confirm',
       appointmentDate: '3月25日',
       appointmentTime: '14:00',
       createTime: '2026-03-23',
@@ -55,7 +65,7 @@ export const useCustomerOrderStore = defineStore('customerOrder', () => {
       beauticianAvatar: 'https://images.unsplash.com/photo-1557862921-37829c790f19?w=200&h=200&fit=crop',
       serviceImage: 'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=300&h=400&fit=crop',
       price: 399,
-      status: 'in_service',
+      status: 'confirmed',
       appointmentDate: '3月24日',
       appointmentTime: '10:00',
       createTime: '2026-03-22',
@@ -74,6 +84,14 @@ export const useCustomerOrderStore = defineStore('customerOrder', () => {
       createTime: '2026-03-18',
       isReviewed: false,
       modifyRecords: [],
+      serviceRecord: {
+        actualDuration: 120,
+        usedProducts: '进口甲油胶、滋养底油、亮油',
+        remark: '顾客指甲状态良好，做了法式美甲，效果非常满意',
+        skinCondition: '正常',
+        nextSuggestion: '建议3周后做卸甲和护理',
+        createdAt: '2026-03-20 18:00',
+      },
     },
     {
       id: 'ORDER20260322004',
@@ -82,7 +100,7 @@ export const useCustomerOrderStore = defineStore('customerOrder', () => {
       beauticianAvatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&h=200&fit=crop',
       serviceImage: 'https://images.unsplash.com/photo-1570194065650-d99fb4b38b15?w=300&h=400&fit=crop',
       price: 599,
-      status: 'pending_service',
+      status: 'pending_confirm',
       appointmentDate: '3月26日',
       appointmentTime: '11:00',
       createTime: '2026-03-22',
@@ -101,6 +119,14 @@ export const useCustomerOrderStore = defineStore('customerOrder', () => {
       createTime: '2026-03-10',
       isReviewed: true,
       modifyRecords: [],
+      serviceRecord: {
+        actualDuration: 90,
+        usedProducts: '薰衣草精油、补水精华液、紧致面膜',
+        remark: '顾客皮肤偏干，做了深层补水护理，敷了补水面膜',
+        skinCondition: '干燥',
+        nextSuggestion: '建议每周做一次补水护理，日常注意保湿',
+        createdAt: '2026-03-15 16:30',
+      },
     },
     {
       id: 'ORDER20260310006',
@@ -117,17 +143,17 @@ export const useCustomerOrderStore = defineStore('customerOrder', () => {
     },
   ])
 
-  // 进行中状态列表
-  const ongoingStatuses: CustomerOrderStatus[] = ['pending_payment', 'pending_service', 'in_service']
-
   // 筛选后的订单
   const filteredOrders = computed(() => {
-    if (activeTab.value === 0) {
-      return orders.value
-    } else if (activeTab.value === 1) {
-      return orders.value.filter((order) => ongoingStatuses.includes(order.status))
-    } else {
-      return orders.value.filter((order) => order.status === 'completed' || order.status === 'cancelled')
+    switch (activeTab.value) {
+      case 'pending_confirm':
+        return orders.value.filter((order) => order.status === 'pending_confirm')
+      case 'confirmed':
+        return orders.value.filter((order) => order.status === 'confirmed')
+      case 'completed':
+        return orders.value.filter((order) => order.status === 'completed')
+      default:
+        return orders.value
     }
   })
 
@@ -193,6 +219,11 @@ export const useCustomerOrderStore = defineStore('customerOrder', () => {
     }
   }
 
+  // 设置当前 Tab（用于从外部（如个人中心）跳转进入时高亮对应状态）
+  const setActiveTab = (tab: string) => {
+    activeTab.value = tab
+  }
+
   // 更新订单备注
   const updateOrderRemark = (id: string, remark: string) => {
     const order = orders.value.find((o) => o.id === id)
@@ -212,5 +243,6 @@ export const useCustomerOrderStore = defineStore('customerOrder', () => {
     markReviewed,
     deleteOrder,
     updateOrderRemark,
+    setActiveTab,
   }
 })

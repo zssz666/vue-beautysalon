@@ -50,10 +50,10 @@ const selectFilter = (index: number) => {
 // 获取状态标签文字和样式
 const getStatusLabel = (status: string) => {
   const map: Record<string, { text: string; class: string }> = {
-    pending: { text: '待服务', class: 'status-pending' },
-    in_service: { text: '进行中', class: 'status-progress' },
+    pending_confirm: { text: '待确认', class: 'status-pending' },
+    confirmed: { text: '待服务', class: 'status-confirmed' },
     completed: { text: '已完成', class: 'status-done' },
-    modifying: { text: '修改申请中', class: 'status-modifying' },
+    cancelled: { text: '已取消', class: 'status-cancelled' },
   }
   return map[status] || { text: status, class: '' }
 }
@@ -68,122 +68,33 @@ const goToSchedule = () => {
   router.push('/beautician/schedule')
 }
 
-// 开始服务
-const startService = async (apt: Appointment) => {
+// 确认预约
+const confirmAppointment = async (apt: Appointment) => {
   try {
     await showConfirmDialog({
-      title: '确认开始服务',
-      message: `是否为 ${apt.customerName} 开始「${apt.serviceName}」服务？`,
-      confirmButtonColor: '#ff6b81',
+      title: '确认预约',
+      message: `确认接受「${apt.customerName}」的「${apt.serviceName}」预约？`,
+      confirmButtonColor: '#07c160',
     })
-    updateStatus(apt.id, 'in_service')
-    showToast('服务已开始，祝您顺利！')
+    updateStatus(apt.id, 'confirmed')
+    showToast('已确认预约，祝您服务顺利！')
   } catch {
     // 用户取消
   }
 }
 
-// 完成服务
-const completeService = async (apt: Appointment) => {
-  try {
-    await showConfirmDialog({
-      title: '确认完成服务',
-      message: `确认已完成「${apt.serviceName}」服务？`,
-      confirmButtonColor: '#07c160',
-    })
-    updateStatus(apt.id, 'completed')
-    showToast('服务已完成，干得漂亮！')
-  } catch {
-    // 用户取消
-  }
+// 跳转到填写服务记录页
+const goToServiceRecordForm = (apt: Appointment) => {
+  router.push(`/beautician/service-record-form/${apt.id}`)
+}
+
+// 查看服务记录
+const viewServiceRecord = (apt: Appointment) => {
+  router.push(`/beautician/service-records`)
 }
 
 // 通知图标是否显示红点
 const hasNotification = computed(() => notificationCount.value > 0)
-
-// ========== 申请修改弹窗相关 ==========
-const modifyPopupVisible = ref(false)
-const currentModifyApt = ref<Appointment | null>(null)
-const modifyType = ref('time')
-const modifyNewTime = ref('')
-const modifyNewService = ref('')
-const modifyRemark = ref('')
-const modifyReason = ref('')
-const modifyLoading = ref(false)
-const showServicePicker = ref(false)
-
-// 服务项目列表
-const serviceOptions = [
-  { text: '深层清洁', value: '深层清洁' },
-  { text: '肩颈SPA', value: '肩颈SPA' },
-  { text: '玻尿酸补水', value: '玻尿酸补水' },
-  { text: '面部护理', value: '面部护理' },
-  { text: '精油按摩', value: '精油按摩' },
-  { text: '热玛吉', value: '热玛吉' },
-]
-
-// 服务选择器确认
-const onServiceConfirm = ({ selectedOptions }: { selectedOptions: Array<{ text: string; value: string }> }) => {
-  if (selectedOptions && selectedOptions.length > 0) {
-    modifyNewService.value = selectedOptions[0].text
-  }
-  showServicePicker.value = false
-}
-
-const modifyTypeOptions = [
-  { text: '修改时间', value: 'time' },
-  { text: '修改服务项目', value: 'service' },
-  { text: '其他', value: 'other' },
-]
-
-// 打开申请修改弹窗
-const openModifyPopup = (apt: Appointment) => {
-  currentModifyApt.value = apt
-  modifyType.value = 'time'
-  modifyNewTime.value = apt.time
-  modifyNewService.value = apt.serviceName
-  modifyRemark.value = ''
-  modifyReason.value = ''
-  modifyPopupVisible.value = true
-}
-
-// 关闭申请修改弹窗
-const closeModifyPopup = () => {
-  modifyPopupVisible.value = false
-  currentModifyApt.value = null
-}
-
-// 提交修改申请
-const submitModifyRequest = async () => {
-  if (!modifyReason.value.trim()) {
-    showToast('请填写修改原因')
-    return
-  }
-  if (!currentModifyApt.value) return
-
-  modifyLoading.value = true
-  try {
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-    const newValue =
-      modifyType.value === 'time'
-        ? modifyNewTime.value
-        : modifyType.value === 'service'
-          ? modifyNewService.value
-          : modifyRemark.value
-    appointmentStore.submitModifyRequest(currentModifyApt.value.id, {
-      type: modifyType.value,
-      originalValue: currentModifyApt.value.time,
-      newValue,
-      reason: modifyReason.value,
-      status: 'pending',
-      createdAt: new Date().toLocaleString('zh-CN'),
-    })
-    showToast('修改申请已提交，请等待管理员审核')
-    closeModifyPopup()
-  } finally {
-    modifyLoading.value = false
-  }
-}
 
 // 卡片点击 - 跳转到详情页
 const handleCardClick = (apt: Appointment) => {
@@ -217,12 +128,12 @@ const handleCardClick = (apt: Appointment) => {
         <div class="stat-divider"></div>
         <div class="stat-item" @click="selectFilter(1)" :class="{ active: filterStatus === 1 }">
           <div class="stat-num pending">{{ stats.pending }}</div>
-          <div class="stat-label">待服务</div>
+          <div class="stat-label">待确认</div>
         </div>
         <div class="stat-divider"></div>
         <div class="stat-item" @click="selectFilter(2)" :class="{ active: filterStatus === 2 }">
-          <div class="stat-num progress">{{ stats.inService }}</div>
-          <div class="stat-label">进行中</div>
+          <div class="stat-num confirmed">{{ stats.inService }}</div>
+          <div class="stat-label">待服务</div>
         </div>
         <div class="stat-divider"></div>
         <div class="stat-item" @click="selectFilter(3)" :class="{ active: filterStatus === 3 }">
@@ -276,9 +187,9 @@ const handleCardClick = (apt: Appointment) => {
                 class="timeline-dot"
                 :class="{
                   'dot-done': apt.status === 'completed',
-                  'dot-progress': apt.status === 'in_service',
-                  'dot-modifying': apt.status === 'modifying',
-                  'dot-pending': apt.status === 'pending',
+                  'dot-confirmed': apt.status === 'confirmed',
+                  'dot-pending': apt.status === 'pending_confirm',
+                  'dot-cancelled': apt.status === 'cancelled',
                 }"
               ></div>
               <div
@@ -310,78 +221,46 @@ const handleCardClick = (apt: Appointment) => {
               <!-- 服务信息 -->
               <div class="apt-service">
                 <span class="service-name">{{ apt.serviceName }}</span>
-                <van-tag v-if="apt.status === 'modifying'" type="warning" plain>
-                  修改申请中
-                </van-tag>
               </div>
 
               <!-- 操作按钮 -->
               <div class="apt-actions" @click.stop>
-                <!-- pending 状态 -->
-                <template v-if="apt.status === 'pending'">
+                <!-- 待确认状态 - 显示"确认预约"按钮 -->
+                <template v-if="apt.status === 'pending_confirm'">
                   <van-button
                     size="small"
                     round
-                    plain
-                    class="btn-modify"
-                    icon="edit"
-                    @click="openModifyPopup(apt)"
+                    type="success"
+                    class="btn-confirm"
+                    @click="confirmAppointment(apt)"
                   >
-                    申请修改
-                  </van-button>
-                  <van-button
-                    size="small"
-                    round
-                    class="btn-start"
-                    @click="startService(apt)"
-                  >
-                    开始服务
+                    确认预约
                   </van-button>
                 </template>
-                <!-- modifying 状态 -->
-                <template v-else-if="apt.status === 'modifying'">
-                  <van-button
-                    size="small"
-                    round
-                    plain
-                    class="btn-detail"
-                    @click="handleCardClick(apt)"
-                  >
-                    查看详情
-                  </van-button>
-                </template>
-                <!-- in_service 状态 -->
-                <template v-else-if="apt.status === 'in_service'">
-                  <van-button
-                    size="small"
-                    round
-                    plain
-                    class="btn-modify"
-                    icon="edit"
-                    @click="openModifyPopup(apt)"
-                  >
-                    申请修改
-                  </van-button>
+
+                <!-- 已确认/待服务状态 - 显示"填写服务记录"按钮 -->
+                <template v-else-if="apt.status === 'confirmed'">
                   <van-button
                     size="small"
                     round
                     type="primary"
-                    class="btn-complete"
-                    @click="completeService(apt)"
+                    class="btn-record"
+                    @click="goToServiceRecordForm(apt)"
                   >
-                    完成服务
+                    填写服务记录
                   </van-button>
                 </template>
-                <!-- completed 状态 -->
+
+                <!-- 已完成状态 - 显示"查看记录"按钮 -->
                 <template v-else-if="apt.status === 'completed'">
                   <van-button
                     size="small"
                     round
                     plain
-                    class="btn-detail"
-                    @click="handleCardClick(apt)"
+                    class="btn-view"
+                    @click="viewServiceRecord(apt)"
                   >
-                    查看详情
+                    查看记录
                   </van-button>
                 </template>
               </div>
@@ -393,122 +272,6 @@ const handleCardClick = (apt: Appointment) => {
 
     <!-- 底部占位 -->
     <div class="bottom-placeholder"></div>
-
-    <!-- 申请修改弹窗 -->
-    <van-popup
-      v-model:show="modifyPopupVisible"
-      position="bottom"
-      round
-      :style="{ maxHeight: '85vh' }"
-    >
-      <div class="modify-popup">
-        <div class="popup-header">
-          <span class="popup-title">申请修改预约</span>
-          <van-icon name="cross" size="20" @click="closeModifyPopup" />
-        </div>
-
-        <div class="popup-content">
-          <!-- 修改类型 -->
-          <div class="form-section">
-            <div class="form-label">修改类型</div>
-            <van-radio-group v-model="modifyType" direction="horizontal">
-              <van-radio v-for="opt in modifyTypeOptions" :key="opt.value" :name="opt.value">
-                {{ opt.text }}
-              </van-radio>
-            </van-radio-group>
-          </div>
-
-          <!-- 原信息展示 -->
-          <div class="form-section">
-            <div class="form-label">原预约信息</div>
-            <div class="original-info">
-              <div class="info-item">
-                <span class="info-label">服务项目：</span>
-                <span class="info-value">{{ currentModifyApt?.serviceName }}</span>
-              </div>
-              <div class="info-item">
-                <span class="info-label">预约时间：</span>
-                <span class="info-value">{{ currentModifyApt?.time }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 新信息输入 -->
-          <div class="form-section">
-            <div class="form-label">
-              {{ modifyType === 'time' ? '新预约时间' : '修改内容' }}
-            </div>
-            <!-- 修改时间 -->
-            <van-field
-              v-if="modifyType === 'time'"
-              v-model="modifyNewTime"
-              type="textarea"
-              rows="1"
-              autosize
-              placeholder="请输入新预约时间，如 15:00"
-            />
-            <!-- 修改服务 -->
-            <van-field
-              v-else-if="modifyType === 'service'"
-              v-model="modifyNewService"
-              is-link
-              readonly
-              placeholder="请选择新服务项目"
-              @click="showServicePicker = true"
-            />
-            <!-- 其他修改 -->
-            <van-field
-              v-else
-              v-model="modifyRemark"
-              type="textarea"
-              rows="2"
-              autosize
-              placeholder="请详细说明修改内容"
-            />
-          </div>
-
-          <!-- 申请原因 -->
-          <div class="form-section">
-            <div class="form-label required">申请原因 <span class="required-star">*</span></div>
-            <van-field
-              v-model="modifyReason"
-              type="textarea"
-              rows="3"
-              autosize
-              placeholder="请填写修改原因，如顾客临时有事..."
-              maxlength="200"
-              show-word-limit
-            />
-          </div>
-        </div>
-
-        <!-- 服务选择器 -->
-        <van-popup v-model:show="showServicePicker" position="bottom">
-          <van-picker
-            :columns="serviceOptions"
-            @confirm="onServiceConfirm"
-            @cancel="showServicePicker = false"
-          />
-        </van-popup>
-
-        <!-- 底部按钮 -->
-        <div class="popup-footer">
-          <van-button round size="large" class="btn-cancel" @click="closeModifyPopup">
-            取消
-          </van-button>
-          <van-button
-            round
-            size="large"
-            type="primary"
-            class="btn-submit"
-            :loading="modifyLoading"
-            @click="submitModifyRequest"
-          >
-            提交申请
-          </van-button>
-        </div>
-      </div>
-    </van-popup>
   </div>
 </template>
 
@@ -614,7 +377,7 @@ const handleCardClick = (apt: Appointment) => {
   color: #ff9f43;
 }
 
-.stat-num.progress {
+.stat-num.confirmed {
   color: var(--xh-primary);
 }
 
@@ -730,18 +493,18 @@ const handleCardClick = (apt: Appointment) => {
   background: #07c160;
 }
 
-.timeline-dot.dot-progress {
+.timeline-dot.dot-confirmed {
   background: var(--xh-primary);
   animation: pulse 1.5s ease-in-out infinite;
 }
 
 .timeline-dot.dot-pending {
-  background: #ddd;
-  border: 2px solid #ccc;
+  background: #ff9f43;
+  border: 2px solid rgba(255, 159, 67, 0.3);
 }
 
-.timeline-dot.dot-modifying {
-  background: #ff9f43;
+.timeline-dot.dot-cancelled {
+  background: #999;
 }
 
 @keyframes pulse {
@@ -813,13 +576,13 @@ const handleCardClick = (apt: Appointment) => {
 }
 
 .status-tag.status-pending {
-  background: rgba(255, 107, 129, 0.1);
-  color: var(--xh-primary);
-}
-
-.status-tag.status-progress {
   background: rgba(255, 159, 67, 0.1);
   color: #ff9f43;
+}
+
+.status-tag.status-confirmed {
+  background: rgba(255, 107, 129, 0.1);
+  color: var(--xh-primary);
 }
 
 .status-tag.status-done {
@@ -827,9 +590,9 @@ const handleCardClick = (apt: Appointment) => {
   color: #07c160;
 }
 
-.status-tag.status-modifying {
-  background: rgba(255, 159, 67, 0.1);
-  color: #ff9f43;
+.status-tag.status-cancelled {
+  background: rgba(153, 153, 153, 0.1);
+  color: #999;
 }
 
 .apt-service {
@@ -846,39 +609,33 @@ const handleCardClick = (apt: Appointment) => {
   font-weight: 600;
 }
 
-.service-tag {
-  font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: #f5f5f5;
-  color: #888;
-}
-
+/* 操作按钮 */
 .apt-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
 
-.btn-start {
-  background: linear-gradient(135deg, #ff6b81, #ff8e9e) !important;
-  border: none !important;
-  color: #fff !important;
-  font-size: 13px;
-  font-weight: 600;
-  min-width: 90px;
-}
-
-.btn-complete {
+.btn-confirm {
   background: #07c160 !important;
   border: none !important;
   color: #fff !important;
   font-size: 13px;
   font-weight: 600;
-  min-width: 90px;
+  min-width: 100px;
 }
 
-.btn-detail {
+.btn-record {
+  background: linear-gradient(135deg, #ff6b81, #ff8e9e) !important;
+  border: none !important;
+  color: #fff !important;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 110px;
+}
+
+.btn-view {
+  border-color: #999 !important;
   color: #999 !important;
   font-size: 13px;
   min-width: 80px;
@@ -887,105 +644,5 @@ const handleCardClick = (apt: Appointment) => {
 /* 底部占位 */
 .bottom-placeholder {
   height: 80px;
-}
-
-/* 申请修改弹窗 */
-.modify-popup {
-  background: #f7f8fa;
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.popup-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px;
-  background: #fff;
-  border-bottom: 1px solid #ebedf0;
-}
-
-.popup-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #323233;
-}
-
-.popup-content {
-  padding: 16px;
-  max-height: 60vh;
-  overflow-y: auto;
-}
-
-.form-section {
-  margin-bottom: 16px;
-  background: #fff;
-  border-radius: 8px;
-  padding: 12px;
-}
-
-.form-label {
-  font-size: 14px;
-  color: #646566;
-  margin-bottom: 10px;
-}
-
-.form-label.required {
-  font-weight: 500;
-}
-
-.required-star {
-  color: #ee0a24;
-}
-
-.original-info {
-  background: #f7f8fa;
-  border-radius: 6px;
-  padding: 10px 12px;
-}
-
-.info-item {
-  display: flex;
-  font-size: 13px;
-  margin-bottom: 4px;
-}
-
-.info-item:last-child {
-  margin-bottom: 0;
-}
-
-.info-label {
-  color: #969799;
-  flex-shrink: 0;
-}
-
-.info-value {
-  color: #323233;
-}
-
-.popup-footer {
-  display: flex;
-  gap: 12px;
-  padding: 16px;
-  background: #fff;
-  border-top: 1px solid #ebedf0;
-}
-
-.btn-cancel {
-  flex: 1;
-  background: #f2f3f5 !important;
-  border: none !important;
-  color: #646566 !important;
-}
-
-.btn-submit {
-  flex: 1;
-  background: linear-gradient(135deg, #ff6b81, #ff8e9e) !important;
-  border: none !important;
-}
-
-.btn-modify {
-  border-color: #ff6b81 !important;
-  color: #ff6b81 !important;
-  font-size: 13px;
 }
 </style>

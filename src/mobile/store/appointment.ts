@@ -1,17 +1,20 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 
-export type AppointmentStatus = 'pending' | 'in_service' | 'completed' | 'modifying'
+export type AppointmentStatus = 'pending_confirm' | 'confirmed' | 'completed' | 'cancelled'
 
-export interface ModifyRecord {
+export interface ServiceRecord {
   id: string
-  type: string
-  originalValue: string
-  newValue: string
-  reason: string
-  status: 'pending' | 'approved' | 'rejected'
+  appointmentId: string
+  customerName: string
+  customerAvatar: string
+  serviceName: string
+  actualDuration: number
+  usedProducts: string
+  remark: string
+  skinCondition: string
+  nextSuggestion: string
   createdAt: string
-  updatedAt?: string
 }
 
 export interface Appointment {
@@ -29,11 +32,11 @@ export interface Appointment {
   remark: string
   historyCount: number
   lastService: string
-  modifyRecords: ModifyRecord[]
+  serviceRecord?: ServiceRecord
 }
 
 export const useAppointmentStore = defineStore('appointment', () => {
-  // 筛选状态（0=全部, 1=待服务, 2=进行中, 3=已完成）
+  // 筛选状态（0=全部, 1=待确认, 2=待服务, 3=已完成）
   const filterStatus = ref(0)
 
   // Mock 今日预约数据
@@ -53,7 +56,19 @@ export const useAppointmentStore = defineStore('appointment', () => {
       remark: '',
       historyCount: 5,
       lastService: '2月15日 肩颈SPA',
-      modifyRecords: [],
+      serviceRecord: {
+        id: 'REC001',
+        appointmentId: 'APT001',
+        customerName: '张小姐',
+        customerAvatar: 'https://i.pravatar.cc/100?img=47',
+        serviceName: '深层清洁',
+        actualDuration: 60,
+        usedProducts: '玻尿酸精华、玫瑰精油',
+        remark: '顾客皮肤状态良好，服务顺利',
+        skinCondition: '正常',
+        nextSuggestion: '建议2周后来做补水护理',
+        createdAt: '2026-03-25 10:00',
+      },
     },
     {
       id: 'APT002',
@@ -66,11 +81,10 @@ export const useAppointmentStore = defineStore('appointment', () => {
       serviceName: '肩颈SPA',
       servicePrice: 268,
       serviceImage: 'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=300&h=200&fit=crop',
-      status: 'pending',
+      status: 'pending_confirm',
       remark: '',
       historyCount: 2,
       lastService: '3月5日 深层清洁',
-      modifyRecords: [],
     },
     {
       id: 'APT003',
@@ -83,21 +97,10 @@ export const useAppointmentStore = defineStore('appointment', () => {
       serviceName: '玻尿酸补水',
       servicePrice: 298,
       serviceImage: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=300&h=200&fit=crop',
-      status: 'modifying',
+      status: 'confirmed',
       remark: '对精油过敏',
       historyCount: 3,
       lastService: '3月10日 深层清洁',
-      modifyRecords: [
-        {
-          id: 'MOD001',
-          type: 'time',
-          originalValue: '16:30',
-          newValue: '15:30',
-          reason: '顾客临时有事，需提前到店',
-          status: 'pending',
-          createdAt: '3月24日 14:30',
-        },
-      ],
     },
     {
       id: 'APT004',
@@ -110,21 +113,19 @@ export const useAppointmentStore = defineStore('appointment', () => {
       serviceName: '面部护理',
       servicePrice: 388,
       serviceImage: 'https://images.unsplash.com/photo-1512290923902-8a9f81dc236c?w=300&h=200&fit=crop',
-      status: 'pending',
+      status: 'pending_confirm',
       remark: '',
       historyCount: 1,
       lastService: '',
-      modifyRecords: [],
     },
   ])
 
   // 统计数据
   const stats = computed(() => ({
     total: appointments.value.length,
-    pending: appointments.value.filter((a) => a.status === 'pending' || a.status === 'modifying').length,
-    inService: appointments.value.filter((a) => a.status === 'in_service').length,
+    pending: appointments.value.filter((a) => a.status === 'pending_confirm').length,
+    inService: appointments.value.filter((a) => a.status === 'confirmed').length,
     completed: appointments.value.filter((a) => a.status === 'completed').length,
-    modifying: appointments.value.filter((a) => a.status === 'modifying').length,
   }))
 
   // 按时间排序
@@ -136,15 +137,11 @@ export const useAppointmentStore = defineStore('appointment', () => {
   const filteredAppointments = computed(() => {
     if (filterStatus.value === 0) return sortedAppointments.value
     const statusMap: Record<number, string> = {
-      1: 'pending',
-      2: 'in_service',
+      1: 'pending_confirm',
+      2: 'confirmed',
       3: 'completed',
     }
-    const targetStatus = statusMap[filterStatus.value]
-    if (targetStatus === 'pending') {
-      return sortedAppointments.value.filter((a) => a.status === 'pending' || a.status === 'modifying')
-    }
-    return sortedAppointments.value.filter((a) => a.status === targetStatus)
+    return sortedAppointments.value.filter((a) => a.status === statusMap[filterStatus.value])
   })
 
   // 根据ID获取预约
@@ -160,15 +157,20 @@ export const useAppointmentStore = defineStore('appointment', () => {
     }
   }
 
-  // 提交修改申请
-  const submitModifyRequest = (id: string, record: Omit<ModifyRecord, 'id'>) => {
+  // 保存服务记录
+  const saveServiceRecord = (id: string, record: Omit<ServiceRecord, 'id' | 'appointmentId' | 'customerName' | 'customerAvatar' | 'serviceName' | 'createdAt'>) => {
     const apt = appointments.value.find((a) => a.id === id)
     if (apt) {
-      apt.status = 'modifying'
-      apt.modifyRecords.push({
+      apt.serviceRecord = {
         ...record,
-        id: `MOD${Date.now()}`,
-      })
+        id: `REC${Date.now()}`,
+        appointmentId: apt.id,
+        customerName: apt.customerName,
+        customerAvatar: apt.customerAvatar,
+        serviceName: apt.serviceName,
+        createdAt: new Date().toLocaleString('zh-CN'),
+      }
+      apt.status = 'completed'
     }
   }
 
@@ -180,6 +182,6 @@ export const useAppointmentStore = defineStore('appointment', () => {
     filterStatus,
     getAppointmentById,
     updateStatus,
-    submitModifyRequest,
+    saveServiceRecord,
   }
 })

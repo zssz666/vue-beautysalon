@@ -8,7 +8,7 @@ import XhCard from '@mobile/components/XhCard.vue'
 const router = useRouter()
 
 // ===== 类型定义 =====
-type AppointmentStatus = 'completed' | 'pending' | 'cancelled'
+type AppointmentStatus = 'pending_confirm' | 'confirmed' | 'completed' | 'cancelled'
 type DayStatus = 'has_orders' | 'rest_day' | 'available'
 
 interface DayAppointment {
@@ -55,22 +55,22 @@ const allDayDetails: Record<string, DayDetail[]> = {
   ],
   '2026-03-25': [
     { id: 'd4', time: '09:00', customer: '张小姐', service: '深层清洁', status: 'completed' },
-    { id: 'd5', time: '14:00', customer: '李女士', service: '肩颈SPA', status: 'pending' },
-    { id: 'd6', time: '16:30', customer: '王女士', service: '玻尿酸补水', status: 'pending' },
+    { id: 'd5', time: '14:00', customer: '李女士', service: '肩颈SPA', status: 'pending_confirm' },
+    { id: 'd6', time: '16:30', customer: '王女士', service: '玻尿酸补水', status: 'pending_confirm' },
   ],
   '2026-03-27': [
-    { id: 'd7', time: '11:00', customer: '陈小姐', service: '日式美甲', status: 'pending' },
-    { id: 'd8', time: '14:30', customer: '赵女士', service: '全身按摩', status: 'pending' },
+    { id: 'd7', time: '11:00', customer: '陈小姐', service: '日式美甲', status: 'confirmed' },
+    { id: 'd8', time: '14:30', customer: '赵女士', service: '全身按摩', status: 'confirmed' },
   ],
   '2026-03-28': [
-    { id: 'd9', time: '10:00', customer: '孙小姐', service: '眼部护理', status: 'pending' },
+    { id: 'd9', time: '10:00', customer: '孙小姐', service: '眼部护理', status: 'confirmed' },
   ],
   '2026-04-01': [
-    { id: 'd10', time: '09:30', customer: '钱女士', service: '深层清洁', status: 'pending' },
-    { id: 'd11', time: '14:00', customer: '吴女士', service: '肩颈SPA', status: 'pending' },
+    { id: 'd10', time: '09:30', customer: '钱女士', service: '深层清洁', status: 'completed' },
+    { id: 'd11', time: '14:00', customer: '吴女士', service: '肩颈SPA', status: 'completed' },
   ],
   '2026-04-03': [
-    { id: 'd12', time: '15:00', customer: '郑女士', service: '玻尿酸补水', status: 'pending' },
+    { id: 'd12', time: '15:00', customer: '郑女士', service: '玻尿酸补水', status: 'completed' },
   ],
 }
 
@@ -191,6 +191,14 @@ onMounted(() => {
 
 // ===== 状态映射（van-tag）=====
 const getStatusTag = (status: AppointmentStatus) => {
+  const map: Record<AppointmentStatus, { type: 'default' | 'primary' | 'success' | 'warning' | 'danger'; text: string }> = {
+    pending_confirm: { type: 'warning', text: '待确认' },
+    confirmed: { type: 'primary', text: '待服务' },
+    completed: { type: 'success', text: '已完成' },
+    cancelled: { type: 'default', text: '已取消' },
+  }
+  return map[status] || { type: 'default', text: status }
+}
 </script>
 
 <template>

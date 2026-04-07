@@ -1,16 +1,40 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { useCustomerOrderStore } from '@mobile/store/customer-order'
 import { storeToRefs } from 'pinia'
 import { showToast, showConfirmDialog } from 'vant'
 
 const router = useRouter()
+const route = useRoute()
 const orderStore = useCustomerOrderStore()
 const { filteredOrders } = storeToRefs(orderStore)
 const { activeTab } = storeToRefs(orderStore)
 
-const tabs = ['全部', '进行中', '已完成']
+// 页面加载时读取路由 query 恢复 Tab 高亮（如从个人中心跳转）
+onMounted(() => {
+  const tab = route.query.tab as string
+  if (tab) {
+    orderStore.setActiveTab(tab)
+  }
+})
+
+const tabs = [
+  { title: '全部', name: 'all' },
+  { title: '待确认', name: 'pending_confirm' },
+  { title: '已确认', name: 'confirmed' },
+  { title: '已完成', name: 'completed' },
+]
+
+// 各 Tab 空状态提示
+const emptyText = computed(() => {
+  const map: Record<string, string> = {
+    pending_confirm: '暂无待确认订单，快去预约吧~',
+    confirmed: '暂无已确认订单，确认后会显示在这里',
+    completed: '暂无已完成订单',
+  }
+  return map[activeTab.value] || '暂无相关订单'
+})
 
 // 下拉刷新
 const refreshing = ref(false)
@@ -44,18 +68,19 @@ const goToPay = (id: string) => {
 // 打开评价弹窗
 const showReviewPopup = ref(false)
 const currentOrderForReview = ref<any>(null)
-const reviewForm = ref({ serviceRating: 5, skillRating: 5, content: '' })
+const reviewForm = ref({ content: '' })
 const openReviewPopup = (order: any) => {
   currentOrderForReview.value = order
-  reviewForm.value = { serviceRating: 5, skillRating: 5, content: '' }
+  reviewForm.value = { content: '' }
   showReviewPopup.value = true
 }
 
 // 提交评价
 const submitReview = () => {
-  if (!reviewForm.value.serviceRating) { showToast('请评分服务态度'); return }
-  if (!reviewForm.value.skillRating) { showToast('请评分专业技能'); return }
-  if (!reviewForm.value.content.trim()) { showToast('请输入评价内容'); return }
+  if (!reviewForm.value.content.trim()) {
+    showToast('请输入评价内容')
+    return
+  }
   if (currentOrderForReview.value) {
     orderStore.markReviewed(currentOrderForReview.value.id)
   }
@@ -169,9 +194,6 @@ const handleAction = (order: any, action: string) => {
     case 'pay':
       goToPay(order.id)
       break
-    case 'modify':
-      openModifyPopup(order)
-      break
     case 'review':
       openReviewPopup(order)
       break
@@ -187,16 +209,16 @@ const handleAction = (order: any, action: string) => {
 // 状态文字和样式
 const getStatusText = (status: string) => {
   const map: Record<string, string> = {
-    pending_payment: '待付款', pending_service: '待服务',
-    in_service: '进行中', completed: '已完成', cancelled: '已取消',
+    pending_payment: '待付款', pending_confirm: '待确认',
+    confirmed: '已确认', completed: '已完成', cancelled: '已取消',
   }
   return map[status] || status
 }
 
 const getStatusClass = (status: string) => {
   const map: Record<string, string> = {
-    pending_payment: 'status-pending', pending_service: 'status-pending',
-    in_service: 'status-progress', completed: 'status-completed',
+    pending_payment: 'status-pending', pending_confirm: 'status-pending-confirm',
+    confirmed: 'status-confirmed', completed: 'status-completed',
     cancelled: 'status-cancelled',
   }
   return map[status] || ''
@@ -207,11 +229,10 @@ const getActionButtons = (order: any) => {
   if (order.status === 'pending_payment') {
     buttons.push({ text: '取消', type: 'default', action: 'cancel' })
     buttons.push({ text: '去支付', type: 'primary', action: 'pay' })
-    } else if (order.status === 'pending_service') {
+  } else if (order.status === 'pending_confirm') {
     buttons.push({ text: '取消预约', type: 'default', action: 'cancel' })
-    buttons.push({ text: '修改订单', type: 'default', action: 'modify' })
-  } else if (order.status === 'in_service') {
-    // 进行中无操作按钮
+  } else if (order.status === 'confirmed') {
+    // 已确认，等待服务，无操作按钮
   } else if (order.status === 'completed' && !order.isReviewed) {
     buttons.push({ text: '评价', type: 'primary', action: 'review' })
     buttons.push({ text: '再次预约', type: 'default', action: 'rebook' })
@@ -238,16 +259,9 @@ const getActionButtons = (order: any) => {
 
     <!-- Tab 标签 -->
     <div class="tabs-wrapper">
-      <div
-        v-for="(tab, index) in tabs"
-        :key="tab"
-        class="tab-item"
-        :class="{ active: activeTab === index }"
-        @click="activeTab = index"
-      >
-        {{ tab }}
-        <div v-if="activeTab === index" class="tab-indicator"></div>
-      </div>
+      <van-tabs v-model:active="activeTab" :swipe-threshold="4" :scrollspy="false">
+        <van-tab v-for="tab in tabs" :key="tab.name" :title="tab.title" :name="tab.name" />
+      </van-tabs>
     </div>
 
     <!-- 订单列表 -->
@@ -256,7 +270,7 @@ const getActionButtons = (order: any) => {
         <!-- 空状态 -->
         <div v-if="filteredOrders.length === 0" class="empty-state">
           <van-icon name="orders-o" size="80" color="#ccc" />
-          <div class="empty-text">暂无相关订单</div>
+          <div class="empty-text">{{ emptyText }}</div>
           <van-button round size="small" type="primary" @click="router.push('/customer/home')">
             去首页看看
           </van-button>
@@ -290,6 +304,19 @@ const getActionButtons = (order: any) => {
                 <div class="book-time">
                   <van-icon name="clock-o" size="12" />
                   {{ order.appointmentDate }} {{ order.appointmentTime }}
+                </div>
+                <!-- 各状态特殊提示 -->
+                <div v-if="order.status === 'pending_confirm'" class="status-hint pending-hint">
+                  <van-icon name="clock-o" size="12" />
+                  等待美容师确认，通常10分钟内确认
+                </div>
+                <div v-if="order.status === 'confirmed'" class="status-hint confirmed-hint">
+                  <van-icon name="location-o" size="12" />
+                  请准时到店
+                </div>
+                <div v-if="order.status === 'completed' && order.serviceRecord" class="status-hint completed-hint">
+                  <van-icon name="completed" size="12" />
+                  服务时长 {{ order.serviceRecord.actualDuration }} 分钟
                 </div>
               </div>
             </div>
@@ -347,16 +374,6 @@ const getActionButtons = (order: any) => {
           </div>
         </div>
 
-        <div class="rating-section">
-          <div class="rating-label">服务态度</div>
-          <van-rate v-model="reviewForm.serviceRating" color="#ff6b81" size="24" />
-        </div>
-
-        <div class="rating-section">
-          <div class="rating-label">专业技能</div>
-          <van-rate v-model="reviewForm.skillRating" color="#ff6b81" size="24" />
-        </div>
-
         <div class="review-textarea">
           <van-field
             v-model="reviewForm.content"
@@ -381,118 +398,6 @@ const getActionButtons = (order: any) => {
       </div>
     </van-popup>
 
-    <!-- 申请修改弹窗 -->
-    <van-popup
-      v-model:show="showModifyPopup"
-      position="bottom"
-      round
-      :style="{ maxHeight: '85vh' }"
-    >
-      <div class="modify-popup">
-        <div class="popup-header">
-          <span class="popup-title">修改订单</span>
-          <van-icon name="cross" size="20" @click="closeModifyPopup" />
-        </div>
-
-        <div class="popup-content">
-          <!-- 修改类型 -->
-          <div class="form-section">
-            <div class="form-label">修改类型</div>
-            <van-radio-group v-model="modifyType" direction="horizontal">
-              <van-radio v-for="opt in modifyTypeOptions" :key="opt.value" :name="opt.value">
-                {{ opt.text }}
-              </van-radio>
-            </van-radio-group>
-          </div>
-
-          <!-- 原信息展示 -->
-          <div class="form-section">
-            <div class="form-label">原订单信息</div>
-            <div class="original-info">
-              <div class="info-item">
-                <span class="info-label">服务项目：</span>
-                <span class="info-value">{{ currentModifyOrder?.serviceName }}</span>
-              </div>
-              <div class="info-item">
-                <span class="info-label">预约时间：</span>
-                <span class="info-value">{{ currentModifyOrder?.appointmentDate }} {{ currentModifyOrder?.appointmentTime }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 新信息输入 -->
-          <div class="form-section">
-            <div class="form-label">
-              {{ modifyType === 'time' ? '新预约时间' : '修改内容' }}
-            </div>
-            <van-field
-              v-if="modifyType === 'time'"
-              v-model="modifyNewTime"
-              type="textarea"
-              rows="1"
-              autosize
-              placeholder="请输入新预约时间，如 15:00"
-            />
-            <van-field
-              v-else-if="modifyType === 'service'"
-              v-model="modifyNewService"
-              is-link
-              readonly
-              placeholder="请选择新服务项目"
-              @click="showServicePicker = true"
-            />
-            <van-field
-              v-else
-              v-model="modifyOtherContent"
-              type="textarea"
-              rows="2"
-              autosize
-              placeholder="请详细说明修改内容"
-            />
-          </div>
-
-          <!-- 备注 -->
-          <div class="form-section">
-            <div class="form-label">备注（选填）</div>
-            <van-field
-              v-model="modifyRemark"
-              type="textarea"
-              rows="2"
-              autosize
-              placeholder="如有特殊需求请备注，如：对光敏感、过敏体质等"
-              maxlength="100"
-              show-word-limit
-            />
-          </div>
-        </div>
-
-        <!-- 服务选择器 -->
-        <van-popup v-model:show="showServicePicker" position="bottom">
-          <van-picker
-            :columns="serviceOptions"
-            @confirm="onServiceConfirm"
-            @cancel="showServicePicker = false"
-          />
-        </van-popup>
-
-        <!-- 底部按钮 -->
-        <div class="popup-footer">
-          <van-button round size="large" class="btn-cancel" @click="closeModifyPopup">
-            取消
-          </van-button>
-          <van-button
-            round
-            size="large"
-            type="primary"
-            class="btn-submit"
-            :loading="modifyLoading"
-            @click="modifyOrderDirect"
-          >
-            提交修改
-          </van-button>
-        </div>
-      </div>
-    </van-popup>
   </div>
 </template>
 
@@ -539,36 +444,30 @@ const getActionButtons = (order: any) => {
 
 /* Tab 标签 */
 .tabs-wrapper {
-  display: flex;
   background: #fff;
-  padding: 0 16px;
-  border-bottom: 1px solid #f5f5f5;
 }
 
-.tab-item {
-  flex: 1;
-  text-align: center;
-  padding: 14px 0;
+:deep(.van-tabs__nav) {
+  padding: 0 16px;
+}
+
+:deep(.van-tabs__line) {
+  background: #ff6b81;
+}
+
+:deep(.van-tab) {
   font-size: 14px;
   color: #666;
-  position: relative;
-  cursor: pointer;
 }
 
-.tab-item.active {
-  color: #ff6b81;
+:deep(.van-tab--active) {
+  font-size: 15px;
   font-weight: 600;
+  color: #ff6b81;
 }
 
-.tab-indicator {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 32px;
-  height: 3px;
-  background: #ff6b81;
-  border-radius: 2px;
+:deep(.van-tabs__wrap) {
+  border-bottom: 1px solid #f5f5f5;
 }
 
 /* 订单内容 */
@@ -625,6 +524,16 @@ const getActionButtons = (order: any) => {
 .status-pending {
   background: rgba(255, 107, 129, 0.1);
   color: #ff6b81;
+}
+
+.status-pending-confirm {
+  background: rgba(255, 159, 67, 0.1);
+  color: #ff9f43;
+}
+
+.status-confirmed {
+  background: rgba(25, 118, 210, 0.1);
+  color: #1976d2;
 }
 
 .status-progress {
@@ -702,6 +611,32 @@ const getActionButtons = (order: any) => {
   gap: 4px;
   font-size: 12px;
   color: #999;
+}
+
+/* 各状态提示 */
+.status-hint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.pending-hint {
+  color: #ff9f43;
+  background: rgba(255, 159, 67, 0.08);
+}
+
+.confirmed-hint {
+  color: #1976d2;
+  background: rgba(25, 118, 210, 0.08);
+}
+
+.completed-hint {
+  color: #666;
+  background: rgba(0, 0, 0, 0.04);
 }
 
 /* 订单底部 */
@@ -858,97 +793,4 @@ const getActionButtons = (order: any) => {
   border: none !important;
 }
 
-/* 申请修改弹窗 */
-.modify-popup {
-  background: #f7f8fa;
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.modify-popup .popup-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px;
-  background: #fff;
-  border-bottom: 1px solid #ebedf0;
-}
-
-.modify-popup .popup-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #323233;
-}
-
-.modify-popup .popup-content {
-  padding: 16px;
-  max-height: 60vh;
-  overflow-y: auto;
-}
-
-.modify-popup .form-section {
-  margin-bottom: 16px;
-  background: #fff;
-  border-radius: 8px;
-  padding: 12px;
-}
-
-.modify-popup .form-label {
-  font-size: 14px;
-  color: #646566;
-  margin-bottom: 10px;
-}
-
-.modify-popup .form-label.required {
-  font-weight: 500;
-}
-
-.modify-popup .required-star {
-  color: #ee0a24;
-}
-
-.modify-popup .original-info {
-  background: #f7f8fa;
-  border-radius: 6px;
-  padding: 10px 12px;
-}
-
-.modify-popup .info-item {
-  display: flex;
-  font-size: 13px;
-  margin-bottom: 4px;
-}
-
-.modify-popup .info-item:last-child {
-  margin-bottom: 0;
-}
-
-.modify-popup .info-label {
-  color: #969799;
-  flex-shrink: 0;
-}
-
-.modify-popup .info-value {
-  color: #323233;
-}
-
-.modify-popup .popup-footer {
-  display: flex;
-  gap: 12px;
-  padding: 16px;
-  background: #fff;
-  border-top: 1px solid #ebedf0;
-}
-
-.modify-popup .btn-cancel {
-  flex: 1;
-  background: #f2f3f5 !important;
-  border: none !important;
-  color: #646566 !important;
-}
-
-.modify-popup .btn-submit {
-  flex: 1;
-  background: linear-gradient(135deg, #ff6b81, #ff8e9e) !important;
-  border: none !important;
-}
 </style>

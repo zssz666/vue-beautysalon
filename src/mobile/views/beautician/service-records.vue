@@ -1,181 +1,135 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import XhCard from '@mobile/components/XhCard.vue'
+import { useAppointmentStore } from '@mobile/store/appointment'
 
 const router = useRouter()
+const appointmentStore = useAppointmentStore()
 
-// ===== 顶部 Tab 筛选 =====
-type FilterStatus = 'all' | 'completed' | 'cancelled'
-const activeFilter = ref<FilterStatus>('all')
-const filterTabs = [
-  { name: 'all' as FilterStatus, title: '全部' },
-  { name: 'completed' as FilterStatus, title: '已完成' },
-  { name: 'cancelled' as FilterStatus, title: '已取消' },
-]
-
-// ===== Mock 数据 =====
-interface RecordItem {
-  id: string
-  date: string
-  weekday: string
-  customer: string
-  avatar: string
-  service: string
-  amount: number
-  status: 'completed' | 'cancelled'
-}
-
-const allRecords: RecordItem[] = [
-  { id: 'r1', date: '2026-03-24', weekday: '周一', customer: '张女士', avatar: '张', service: '深层清洁', amount: 299, status: 'completed' },
-  { id: 'r2', date: '2026-03-23', weekday: '周日', customer: '李女士', avatar: '李', service: '肩颈SPA', amount: 399, status: 'completed' },
-  { id: 'r3', date: '2026-03-23', weekday: '周日', customer: '王女士', avatar: '王', service: '深层清洁', amount: 299, status: 'completed' },
-  { id: 'r4', date: '2026-03-22', weekday: '周六', customer: '赵女士', avatar: '赵', service: '日式美甲', amount: 199, status: 'cancelled' },
-  { id: 'r5', date: '2026-03-21', weekday: '周五', customer: '陈女士', avatar: '陈', service: '玻尿酸补水', amount: 599, status: 'completed' },
-  { id: 'r6', date: '2026-03-20', weekday: '周四', customer: '周女士', avatar: '周', service: '深层清洁', amount: 299, status: 'completed' },
-  { id: 'r7', date: '2026-03-20', weekday: '周四', customer: '吴女士', avatar: '吴', service: '肩颈SPA', amount: 399, status: 'completed' },
-  { id: 'r8', date: '2026-03-19', weekday: '周三', customer: '郑女士', avatar: '郑', service: '玻尿酸补水', amount: 599, status: 'completed' },
-  { id: 'r9', date: '2026-03-18', weekday: '周二', customer: '钱女士', avatar: '钱', service: '深层清洁', amount: 299, status: 'completed' },
-  { id: 'r10', date: '2026-03-17', weekday: '周一', customer: '孙女士', avatar: '孙', service: '日式美甲', amount: 199, status: 'cancelled' },
-  { id: 'r11', date: '2026-03-16', weekday: '周日', customer: '李女士', avatar: '李', service: '全身按摩', amount: 499, status: 'completed' },
-  { id: 'r12', date: '2026-03-15', weekday: '周六', customer: '王女士', avatar: '王', service: '眼部护理', amount: 249, status: 'completed' },
-]
-
-// ===== 统计 =====
-const monthStats = computed(() => {
-  const completed = allRecords.filter(r => r.status === 'completed')
-  const income = completed.reduce((sum, r) => sum + r.amount, 0)
-  return {
-    count: completed.length,
-    income,
-  }
+// 获取所有已完成且有服务记录的预约
+const completedAppointments = computed(() => {
+  return appointmentStore.appointments.filter(
+    (apt) => apt.status === 'completed' && apt.serviceRecord
+  )
 })
 
-// ===== 筛选后列表 =====
-const filteredRecords = computed(() => {
-  if (activeFilter.value === 'all') return allRecords
-  return allRecords.filter(r => r.status === activeFilter.value)
-})
-
-// ===== 状态映射 =====
-const getStatusTag = (status: 'completed' | 'cancelled') => {
-  const map = {
-    completed: { type: 'success' as const, text: '已完成' },
-    cancelled: { type: 'default' as const, text: '已取消' },
-  }
-  return map[status]
+// 返回
+const handleBack = () => {
+  router.back()
 }
-
-const formatDate = (dateStr: string) => {
-  const parts = dateStr.split('-')
-  return `${parseInt(parts[1])}/${parseInt(parts[2])}`
-}
-
-const formatAmount = (val: number) =>
-  val.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
-
-onMounted(() => {})
 </script>
 
 <template>
   <div class="records-page">
     <!-- 顶部导航 -->
     <div class="page-header">
-      <div class="header-left" @click="router.back()">
+      <div class="header-left" @click="handleBack">
         <van-icon name="arrow-left" size="20" color="#333" />
       </div>
       <div class="header-title">服务记录</div>
       <div class="header-right"></div>
     </div>
 
-    <!-- 统计卡片 -->
-    <div class="stats-row">
-      <XhCard :padding="true" :margin="false" class="stat-card">
-        <div class="stat-value">{{ monthStats.count }}<span class="unit">单</span></div>
-        <div class="stat-label">本月完成</div>
-      </XhCard>
-      <XhCard :padding="true" :margin="false" class="stat-card">
-        <div class="stat-value">
-          <span class="yen">¥</span>{{ formatAmount(monthStats.income) }}
-        </div>
-        <div class="stat-label">本月收入</div>
-      </XhCard>
-    </div>
+    <!-- 空状态 -->
+    <van-empty
+      v-if="completedAppointments.length === 0"
+      description="暂无服务记录"
+      class="empty-state"
+    >
+      <template #image>
+        <img
+          src="https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=200&h=200&fit=crop"
+          alt=""
+          class="empty-image"
+        />
+      </template>
+    </van-empty>
 
-    <!-- 筛选标签 -->
-    <div class="filter-tabs">
+    <!-- 服务记录列表 -->
+    <div v-else class="records-list">
       <div
-        v-for="tab in filterTabs"
-        :key="tab.name"
-        class="filter-tab"
-        :class="{ active: activeFilter === tab.name }"
-        @click="activeFilter = tab.name"
+        v-for="apt in completedAppointments"
+        :key="apt.id"
+        class="record-card"
       >
-        {{ tab.title }}
-      </div>
-    </div>
-
-    <!-- 记录列表 -->
-    <div class="records-list">
-      <transition-group name="list">
-        <div
-          v-for="record in filteredRecords"
-          :key="record.id"
-          class="record-item"
-          :class="{ cancelled: record.status === 'cancelled' }"
-        >
-          <!-- 左侧日期 -->
-          <div class="record-date-col">
-            <div class="record-day">{{ formatDate(record.date) }}</div>
-            <div class="record-weekday">{{ record.weekday }}</div>
-          </div>
-
-          <!-- 中间用户信息 -->
-          <div class="record-center">
-            <div class="customer-avatar">{{ record.avatar }}</div>
-            <div class="customer-info">
-              <div class="customer-name">{{ record.customer }}</div>
-              <div class="customer-service">{{ record.service }}</div>
+        <!-- 头部信息 -->
+        <div class="record-header">
+          <div class="customer-info">
+            <img
+              :src="apt.customerAvatar"
+              :alt="apt.customerName"
+              class="customer-avatar"
+            />
+            <div class="customer-detail">
+              <div class="customer-name">{{ apt.customerName }}</div>
+              <div class="service-name">
+                <van-icon name="gift-o" size="12" color="#ff6b81" />
+                {{ apt.serviceName }}
+              </div>
             </div>
           </div>
-
-          <!-- 右侧金额+状态 -->
-          <div class="record-right">
-            <div class="record-amount">+¥{{ record.amount }}</div>
-            <van-tag
-              :type="getStatusTag(record.status).type"
-              round
-              size="small"
-            >
-              {{ getStatusTag(record.status).text }}
-            </van-tag>
+          <div class="record-date">
+            <van-icon name="clock-o" size="12" color="#999" />
+            {{ apt.serviceRecord?.createdAt }}
           </div>
         </div>
-      </transition-group>
 
-      <!-- 空状态 -->
-      <div v-if="filteredRecords.length === 0" class="empty-state">
-        <van-icon name="records" size="48" color="#ddd" />
-        <div class="empty-text">暂无记录</div>
+        <!-- 记录内容 -->
+        <div class="record-content">
+          <!-- 实际服务时长 -->
+          <div class="record-item">
+            <span class="record-label">实际服务时长</span>
+            <span class="record-value highlight">{{ apt.serviceRecord?.actualDuration }} 分钟</span>
+          </div>
+
+          <!-- 使用产品 -->
+          <div v-if="apt.serviceRecord?.usedProducts" class="record-item">
+            <span class="record-label">使用产品</span>
+            <span class="record-value">{{ apt.serviceRecord?.usedProducts }}</span>
+          </div>
+
+          <!-- 皮肤状况 -->
+          <div class="record-item">
+            <span class="record-label">顾客皮肤状况</span>
+            <van-tag :type="apt.serviceRecord?.skinCondition === '正常' ? 'success' : 'warning'" plain size="small">
+              {{ apt.serviceRecord?.skinCondition }}
+            </van-tag>
+          </div>
+
+          <!-- 服务备注 -->
+          <div v-if="apt.serviceRecord?.remark" class="record-item remark">
+            <span class="record-label">服务备注</span>
+            <span class="record-value remark-text">{{ apt.serviceRecord?.remark }}</span>
+          </div>
+
+          <!-- 下次服务建议 -->
+          <div v-if="apt.serviceRecord?.nextSuggestion" class="record-item suggestion">
+            <van-icon name="bulikele" size="14" color="#ff976a" />
+            <span class="suggestion-text">{{ apt.serviceRecord?.nextSuggestion }}</span>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- 底部占位 -->
-    <div style="height: 80px"></div>
+    <div class="bottom-placeholder"></div>
   </div>
 </template>
 
 <style scoped>
 .records-page {
-  width: 100%;
   min-height: 100vh;
   background: var(--xh-bg);
-  overflow-x: hidden;
+  padding-top: 44px;
   box-sizing: border-box;
 }
 
 /* 顶部导航 */
 .page-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -183,13 +137,16 @@ onMounted(() => {})
   padding: 0 16px;
   background: #fff;
   border-bottom: 1px solid #f0f0f0;
-  position: sticky;
-  top: 0;
   z-index: 100;
 }
 
 .header-left,
-.header-right { min-width: 60px; display: flex; align-items: center; }
+.header-right {
+  min-width: 60px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
 
 .header-title {
   font-size: 18px;
@@ -198,207 +155,143 @@ onMounted(() => {})
   text-align: center;
 }
 
-/* 统计卡片 */
-.stats-row {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-  padding: 12px 16px;
+/* 空状态 */
+.empty-state {
+  padding-top: 100px;
 }
 
-:deep(.stat-card) {
-  border-radius: 14px !important;
-  padding: 14px !important;
-  margin: 0 !important;
-  text-align: center;
-  box-shadow: 0 2px 10px rgba(255,107,129,0.08) !important;
-}
-
-.stat-value {
-  font-size: 22px;
-  font-weight: 800;
-  color: var(--xh-primary);
-  line-height: 1.2;
-  margin-bottom: 2px;
-  white-space: nowrap;
-}
-
-.yen { font-size: 13px; font-weight: 600; }
-.unit { font-size: 12px; font-weight: 500; color: #999; margin-left: 2px; }
-.stat-label { font-size: 11px; color: #999; }
-
-/* 筛选标签 */
-.filter-tabs {
-  display: flex;
-  gap: 8px;
-  padding: 0 16px 12px;
-}
-
-.filter-tab {
-  flex: 1;
-  text-align: center;
-  padding: 8px 0;
-  border-radius: 20px;
-  font-size: 14px;
-  font-weight: 500;
-  color: #666;
-  background: #fff;
-  border: 1px solid #f0f0f0;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.filter-tab:active {
-  transform: scale(0.97);
-}
-
-.filter-tab.active {
-  background: linear-gradient(135deg, #ff6b81, #ff8a9b);
-  border-color: transparent;
-  color: #fff;
-  font-weight: 600;
-  box-shadow: 0 4px 12px rgba(255,107,129,0.3);
+.empty-image {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 /* 记录列表 */
 .records-list {
-  padding: 0 16px;
+  padding: 16px;
+}
+
+.record-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+/* 头部信息 */
+.record-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #f5f5f5;
+  margin-bottom: 14px;
+}
+
+.customer-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.customer-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.customer-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.customer-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #333;
+}
+
+.service-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: #666;
+}
+
+.record-date {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #999;
+}
+
+/* 记录内容 */
+.record-content {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
 .record-item {
-  background: #fff;
-  border-radius: 14px;
-  padding: 14px;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-  transition: all 0.2s;
+  align-items: flex-start;
+  gap: 8px;
 }
 
-.record-item:active {
-  transform: scale(0.99);
-  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-}
-
-.record-item.cancelled {
-  opacity: 0.65;
-}
-
-/* 左侧日期 */
-.record-date-col {
-  min-width: 40px;
-  text-align: center;
-}
-
-.record-day {
-  font-size: 14px;
-  font-weight: 700;
-  color: #333;
-}
-
-.record-weekday {
-  font-size: 11px;
-  color: #bbb;
-  margin-top: 2px;
-}
-
-/* 中间用户信息 */
-.record-center {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.customer-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #ff6b81, #ff8a9b);
-  color: #fff;
-  font-size: 16px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.customer-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.customer-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.customer-service {
-  font-size: 12px;
+.record-label {
+  font-size: 13px;
   color: #999;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 右侧 */
-.record-right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
   flex-shrink: 0;
+  min-width: 84px;
 }
 
-.record-amount {
-  font-size: 15px;
-  font-weight: 700;
+.record-value {
+  font-size: 13px;
+  color: #333;
+  flex: 1;
+}
+
+.record-value.highlight {
   color: var(--xh-primary);
+  font-weight: 600;
 }
 
-/* 空状态 */
-.empty-state {
-  display: flex;
+.record-item.remark {
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 0;
-  gap: 12px;
+  gap: 6px;
 }
 
-.empty-text {
-  font-size: 14px;
-  color: #bbb;
+.remark-text {
+  background: #f7f8fa;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #666;
+  line-height: 1.5;
 }
 
-/* 列表过渡动画 */
-.list-enter-active,
-.list-leave-active {
-  transition: all 0.3s ease;
+.record-item.suggestion {
+  background: rgba(255, 150, 106, 0.08);
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin-top: 4px;
 }
 
-.list-enter-from {
-  opacity: 0;
-  transform: translateY(10px);
+.suggestion-text {
+  font-size: 13px;
+  color: #ff976a;
+  line-height: 1.4;
 }
 
-.list-leave-to {
-  opacity: 0;
-  transform: translateX(-10px);
-}
-
-.list-move {
-  transition: transform 0.3s ease;
+/* 底部占位 */
+.bottom-placeholder {
+  height: 20px;
 }
 </style>

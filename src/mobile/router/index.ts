@@ -81,7 +81,7 @@ const routes: RouteRecordRaw[] = [
     path: '/customer/product-orders',
     name: 'CustomerProductOrders',
     component: () => import('@mobile/views/customer/product-orders.vue'),
-    meta: { title: '商品订单' },
+    meta: { title: '商品订单', hideNavBar: true },
   },
   {
     path: '/beautician',
@@ -116,6 +116,12 @@ const routes: RouteRecordRaw[] = [
     name: 'BeauticianServiceRecords',
     component: () => import('@mobile/views/beautician/service-records.vue'),
     meta: { title: '服务记录', hideNavBar: true },
+  },
+  {
+    path: '/beautician/service-record-form/:id',
+    name: 'BeauticianServiceRecordForm',
+    component: () => import('@mobile/views/beautician/service-record-form.vue'),
+    meta: { title: '填写服务记录', hideNavBar: true },
   },
   {
     path: '/beautician/appointment/:id',

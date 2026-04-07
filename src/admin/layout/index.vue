@@ -20,9 +20,9 @@
           active-text-color="#ff6b81"
           class="sidebar-menu"
         >
-          <el-menu-item index="/admin/dashboard" @click="go('/admin/dashboard')">
-            <el-icon><DataLine /></el-icon>
-            <template #title>仪表盘</template>
+          <el-menu-item index="/admin/users" @click="go('/admin/users')">
+            <el-icon><UserFilled /></el-icon>
+            <template #title>用户管理</template>
           </el-menu-item>
 
           <el-menu-item index="/admin/beauticians" @click="go('/admin/beauticians')">
@@ -75,7 +75,7 @@
 
           <!-- 面包屑 -->
           <el-breadcrumb separator="/">
-            <el-breadcrumb-item :to="{ path: '/admin/dashboard' }">首页</el-breadcrumb-item>
+            <el-breadcrumb-item :to="{ path: '/admin/users' }">首页</el-breadcrumb-item>
             <el-breadcrumb-item>{{ currentTitle }}</el-breadcrumb-item>
           </el-breadcrumb>
         </div>
@@ -121,9 +121,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
-  DataLine, User, Service, Calendar, Goods, TrendCharts,
+  User, Service, Calendar, Goods, TrendCharts,
   Fold, Expand, FullScreen, ArrowDown, SwitchButton, Shop,
-  Timer, ShoppingCart,
+  Timer, ShoppingCart, UserFilled,
 } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 
@@ -146,7 +146,7 @@ onMounted(() => {
 const activeMenu = computed(() => route.path)
 
 const menuTitleMap: Record<string, string> = {
-  '/admin/dashboard': '仪表盘',
+  '/admin/users': '用户管理',
   '/admin/beauticians': '美容师管理',
   '/admin/services': '服务项目管理',
   '/admin/appointments': '预约管理',

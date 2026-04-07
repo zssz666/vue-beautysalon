@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showConfirmDialog, showToast } from 'vant'
 import { useUserStore } from '@mobile/store/user'
+import { useCustomerOrderStore } from '@mobile/store/customer-order'
 import { storeToRefs } from 'pinia'
 
 const router = useRouter()
 const userStore = useUserStore()
+const orderStore = useCustomerOrderStore()
 const { userInfo } = storeToRefs(userStore)
+const { orders } = storeToRefs(orderStore)
 
 // 脱敏显示手机号
 const displayPhone = computed(() => {
@@ -23,29 +26,29 @@ const roleText = computed(() => {
   return userInfo.value?.role === 'beautician' ? '美容师' : '顾客'
 })
 
-// 统计数据
-const stats = {
-  appointment: 2,
-  order: 5,
-  pendingReview: 1,
-  pendingReceive: 1,
+// 美容服务订单统计（动态从 store 获取）
+const serviceOrderCounts = computed(() => {
+  const pendingConfirm = orders.value.filter((o) => o.status === 'pending_confirm').length
+  const confirmed = orders.value.filter((o) => o.status === 'confirmed').length
+  const pendingReview = orders.value.filter(
+    (o) => o.status === 'completed' && !o.isReviewed
+  ).length
+  const completed = orders.value.filter((o) => o.status === 'completed' && o.isReviewed).length
+  return { pendingConfirm, confirmed, pendingReview, completed }
+})
+
+// 跳转美容服务订单列表并高亮对应 Tab
+const goToServiceOrders = (tab: string) => {
+  router.push({ path: '/customer/orders', query: { tab } })
 }
 
-// 服务订单状态
-const serviceOrder = {
-  pendingPayment: 1,
-  pendingService: 0,
-  pendingReview: 1,
-  completed: 3,
+// 跳转商品订单列表并高亮对应 Tab
+const goToProductOrders = (tab: string) => {
+  router.push({ path: '/customer/product-orders', query: { tab } })
 }
 
-// 商城订单状态
-const productOrder = {
-  pendingShip: 1,
-  pendingReceive: 0,
-  pendingReview: 0,
-  refund: 0,
-}
+// 商品待收货数量（目前用 mock，后续可迁移到 store）
+const productReceiveCount = ref(0)
 
 // 功能列表
 const menuItems = [
@@ -57,11 +60,6 @@ const menuItems = [
 // 点击菜单项
 const handleMenuClick = (action: string) => {
   showToast(`${action}功能开发中`)
-}
-
-// 点击订单状态
-const handleOrderClick = (type: string, category: string) => {
-  showToast(`${category}订单 - ${type}`)
 }
 
 // 退出登录
@@ -109,22 +107,22 @@ const handleLogout = async () => {
       <div class="stats-section">
         <div class="stats-card">
           <div class="stat-item">
-            <div class="stat-value">{{ stats.appointment }}</div>
+            <div class="stat-value">{{ serviceOrderCounts.pendingConfirm + serviceOrderCounts.confirmed }}</div>
             <div class="stat-label">我的预约</div>
           </div>
           <div class="stat-divider"></div>
-          <div class="stat-item">
-            <div class="stat-value">{{ stats.order }}</div>
-            <div class="stat-label">我的订单</div>
+          <div class="stat-item" @click="goToServiceOrders('pending_confirm')">
+            <div class="stat-value">{{ serviceOrderCounts.pendingConfirm }}</div>
+            <div class="stat-label">待确认</div>
           </div>
           <div class="stat-divider"></div>
           <div class="stat-item">
-            <div class="stat-value">{{ stats.pendingReview }}</div>
+            <div class="stat-value">{{ serviceOrderCounts.pendingReview }}</div>
             <div class="stat-label">待评价</div>
           </div>
           <div class="stat-divider"></div>
-          <div class="stat-item">
-            <div class="stat-value">{{ stats.pendingReceive }}</div>
+          <div class="stat-item" @click="goToProductOrders('pending_receive')">
+            <div class="stat-value">{{ productReceiveCount }}</div>
             <div class="stat-label">待收货</div>
           </div>
         </div>
@@ -138,41 +136,41 @@ const handleLogout = async () => {
               <van-icon name="service" size="18" color="#ff6b81" />
               <span>美容服务</span>
             </div>
-            <div class="view-all" @click="router.push('/customer/orders')">
+            <div class="view-all" @click="goToServiceOrders('all')">
               查看全部 <van-icon name="arrow" size="12" />
             </div>
           </div>
           <div class="order-status">
-            <div class="status-item" @click="handleOrderClick('待付款', '服务')">
-              <div class="status-icon-wrapper">
-                <van-icon name="balance-pay" size="22" color="#ff6b81" />
-                <div v-if="serviceOrder.pendingPayment > 0" class="status-badge">
-                  {{ serviceOrder.pendingPayment }}
-                </div>
-              </div>
-              <div class="status-label">待付款</div>
-            </div>
-            <div class="status-item" @click="handleOrderClick('待服务', '服务')">
+            <div class="status-item" @click="goToServiceOrders('pending_confirm')">
               <div class="status-icon-wrapper">
                 <van-icon name="clock" size="22" color="#ff6b81" />
-                <div v-if="serviceOrder.pendingService > 0" class="status-badge">
-                  {{ serviceOrder.pendingService }}
+                <div v-if="serviceOrderCounts.pendingConfirm > 0" class="status-badge">
+                  {{ serviceOrderCounts.pendingConfirm }}
                 </div>
               </div>
-              <div class="status-label">待服务</div>
+              <div class="status-label">待确认</div>
             </div>
-            <div class="status-item" @click="handleOrderClick('待评价', '服务')">
+            <div class="status-item" @click="goToServiceOrders('confirmed')">
+              <div class="status-icon-wrapper">
+                <van-icon name="passed" size="22" color="#1976d2" />
+                <div v-if="serviceOrderCounts.confirmed > 0" class="status-badge">
+                  {{ serviceOrderCounts.confirmed }}
+                </div>
+              </div>
+              <div class="status-label">已确认</div>
+            </div>
+            <div class="status-item" @click="goToServiceOrders('completed')">
               <div class="status-icon-wrapper">
                 <van-icon name="chat-o" size="22" color="#ff6b81" />
-                <div v-if="serviceOrder.pendingReview > 0" class="status-badge">
-                  {{ serviceOrder.pendingReview }}
+                <div v-if="serviceOrderCounts.pendingReview > 0" class="status-badge">
+                  {{ serviceOrderCounts.pendingReview }}
                 </div>
               </div>
               <div class="status-label">待评价</div>
             </div>
-            <div class="status-item" @click="handleOrderClick('已完成', '服务')">
+            <div class="status-item" @click="goToServiceOrders('completed')">
               <div class="status-icon-wrapper">
-                <van-icon name="checked" size="22" color="#ff6b81" />
+                <van-icon name="checked" size="22" color="#52c41a" />
               </div>
               <div class="status-label">已完成</div>
             </div>
@@ -188,44 +186,38 @@ const handleLogout = async () => {
               <van-icon name="bag" size="18" color="#ff6b81" />
               <span>商城订单</span>
             </div>
-            <div class="view-all" @click="router.push('/customer/product-orders')">
+            <div class="view-all" @click="goToProductOrders('all')">
               查看全部 <van-icon name="arrow" size="12" />
             </div>
           </div>
           <div class="order-status">
-            <div class="status-item" @click="handleOrderClick('待发货', '商品')">
+            <div class="status-item" @click="goToProductOrders('pending_ship')">
               <div class="status-icon-wrapper">
                 <van-icon name="logistics" size="22" color="#ff6b81" />
-                <div v-if="productOrder.pendingShip > 0" class="status-badge">
-                  {{ productOrder.pendingShip }}
+                <div v-if="productReceiveCount > 0" class="status-badge">
+                  {{ productReceiveCount }}
                 </div>
               </div>
               <div class="status-label">待发货</div>
             </div>
-            <div class="status-item" @click="handleOrderClick('待收货', '商品')">
+            <div class="status-item" @click="goToProductOrders('pending_receive')">
               <div class="status-icon-wrapper">
-                <van-icon name="send-gift-o" size="22" color="#ff6b81" />
-                <div v-if="productOrder.pendingReceive > 0" class="status-badge">
-                  {{ productOrder.pendingReceive }}
+                <van-icon name="send-gift-o" size="22" color="#8e44ad" />
+                <div v-if="productReceiveCount > 0" class="status-badge">
+                  {{ productReceiveCount }}
                 </div>
               </div>
               <div class="status-label">待收货</div>
             </div>
-            <div class="status-item" @click="handleOrderClick('待评价', '商品')">
+            <div class="status-item" @click="goToProductOrders('completed')">
               <div class="status-icon-wrapper">
                 <van-icon name="chat-o" size="22" color="#ff6b81" />
-                <div v-if="productOrder.pendingReview > 0" class="status-badge">
-                  {{ productOrder.pendingReview }}
-                </div>
               </div>
               <div class="status-label">待评价</div>
             </div>
-            <div class="status-item" @click="handleOrderClick('退款/售后', '商品')">
+            <div class="status-item" @click="goToProductOrders('completed')">
               <div class="status-icon-wrapper">
-                <van-icon name="after-sale" size="22" color="#ff6b81" />
-                <div v-if="productOrder.refund > 0" class="status-badge">
-                  {{ productOrder.refund }}
-                </div>
+                <van-icon name="after-sale" size="22" color="#ff9f43" />
               </div>
               <div class="status-label">退款/售后</div>
             </div>

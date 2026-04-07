@@ -12,7 +12,7 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      redirect: '/admin/dashboard',
+      redirect: '/admin/users',
     },
     {
       path: '/admin/login',
@@ -26,10 +26,10 @@ const router = createRouter({
       redirect: '/admin/dashboard',
       children: [
         {
-          path: 'dashboard',
-          name: 'AdminDashboard',
-          component: () => import('@admin/views/dashboard.vue'),
-          meta: { title: '仪表盘' },
+          path: 'users',
+          name: 'AdminUsers',
+          component: () => import('@admin/views/users/index.vue'),
+          meta: { title: '用户管理' },
         },
         {
           path: 'beauticians',
@@ -86,7 +86,7 @@ router.beforeEach((to, _from, next) => {
   // 公开页面直接放行
   if (to.meta.public) {
     if (token && role === 'admin' && to.path !== '/admin/login') {
-      next('/admin/dashboard')
+      next('/admin/users')
     } else {
       next()
     }

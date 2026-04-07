@@ -23,16 +23,16 @@ const appointmentData = computed(() => {
 // 获取状态配置
 const getStatusConfig = (status: string) => {
   const configMap: Record<string, { icon: string; text: string; color: string; bgColor: string }> = {
-    pending: { icon: 'clock-o', text: '待服务', color: '#ff6b81', bgColor: 'rgba(255, 107, 129, 0.1)' },
-    in_service: { icon: 'play-circle-o', text: '进行中', color: '#ff9f43', bgColor: 'rgba(255, 159, 67, 0.1)' },
+    pending_confirm: { icon: 'clock-o', text: '待确认', color: '#ff9f43', bgColor: 'rgba(255, 159, 67, 0.1)' },
+    confirmed: { icon: 'play-circle-o', text: '待服务', color: '#ff6b81', bgColor: 'rgba(255, 107, 129, 0.1)' },
     completed: { icon: 'passed', text: '已完成', color: '#07c160', bgColor: 'rgba(7, 193, 96, 0.1)' },
-    modifying: { icon: 'edit', text: '修改申请中', color: '#ff9f43', bgColor: 'rgba(255, 159, 67, 0.1)' },
+    cancelled: { icon: 'close', text: '已取消', color: '#999', bgColor: 'rgba(153, 153, 153, 0.1)' },
   }
-  return configMap[status] || configMap.pending
+  return configMap[status] || configMap.pending_confirm
 }
 
 const statusConfig = computed(() =>
-  appointmentData.value ? getStatusConfig(appointmentData.value.status) : getStatusConfig('pending')
+  appointmentData.value ? getStatusConfig(appointmentData.value.status) : getStatusConfig('pending_confirm')
 )
 
 // 获取修改类型文字
@@ -60,41 +60,26 @@ const handleBack = () => {
   router.back()
 }
 
-// 打开申请修改弹窗（提示去工作台）
-const openModifyPopup = () => {
-  showToast('请在工作台发起修改申请')
-}
-
-// 开始服务
-const startService = async () => {
+// 确认预约
+const confirmAppointment = async () => {
   if (!appointmentData.value) return
   try {
     await showConfirmDialog({
-      title: '确认开始服务',
-      message: `是否为 ${appointmentData.value.customerName} 开始「${appointmentData.value.serviceName}」服务？`,
-      confirmButtonColor: '#ff6b81',
-    })
-    appointmentStore.updateStatus(appointmentData.value.id, 'in_service')
-    showToast('服务已开始，祝您顺利！')
-  } catch {
-    // 用户取消
-  }
-}
-
-// 完成服务
-const completeService = async () => {
-  if (!appointmentData.value) return
-  try {
-    await showConfirmDialog({
-      title: '确认完成服务',
-      message: `确认已完成「${appointmentData.value.serviceName}」服务？`,
+      title: '确认预约',
+      message: `确认接受「${appointmentData.value.customerName}」的「${appointmentData.value.serviceName}」预约？`,
       confirmButtonColor: '#07c160',
     })
-    appointmentStore.updateStatus(appointmentData.value.id, 'completed')
-    showToast('服务已完成，干得漂亮！')
+    appointmentStore.updateStatus(appointmentData.value.id, 'confirmed')
+    showToast('已确认预约，祝您服务顺利！')
   } catch {
     // 用户取消
   }
+}
+
+// 跳转到填写服务记录页
+const goToServiceRecordForm = () => {
+  if (!appointmentData.value) return
+  router.push(`/beautician/service-record-form/${appointmentData.value.id}`)
 }
 </script>
 
@@ -173,22 +158,12 @@ const completeService = async () => {
             </div>
           </div>
         </div>
-        <!-- 原预约时间 -->
+        <!-- 预约时间 -->
         <div class="time-info">
           <div class="time-row">
             <span class="time-label">预约时间</span>
             <span class="time-value">{{ appointmentData.time }}</span>
           </div>
-          <!-- 修改申请中的时间对比 -->
-          <template v-if="appointmentData.status === 'modifying'">
-            <div class="modify-arrow">
-              <van-icon name="arrow-down" size="14" color="#ff9f43" />
-            </div>
-            <div class="time-row new-time">
-              <span class="time-label">申请修改为</span>
-              <span class="time-value highlight">{{ appointmentData.modifyRecords[0]?.newValue }}</span>
-            </div>
-          </template>
         </div>
       </XhCard>
     </div>
@@ -232,32 +207,65 @@ const completeService = async () => {
       </XhCard>
     </div>
 
+    <!-- 服务记录卡片 -->
+    <div v-if="appointmentData.status === 'completed' && appointmentData.serviceRecord" class="card-section">
+      <XhCard :padding="true" :margin="false">
+        <div class="card-title">服务记录</div>
+        <div class="service-record-content">
+          <div class="record-row">
+            <span class="record-label">实际服务时长</span>
+            <span class="record-value duration">{{ appointmentData.serviceRecord.actualDuration }} 分钟</span>
+          </div>
+          <div v-if="appointmentData.serviceRecord.usedProducts" class="record-row">
+            <span class="record-label">使用产品</span>
+            <span class="record-value">{{ appointmentData.serviceRecord.usedProducts }}</span>
+          </div>
+          <div class="record-row">
+            <span class="record-label">顾客皮肤状况</span>
+            <van-tag
+              :type="appointmentData.serviceRecord.skinCondition === '正常' ? 'success' : 'warning'"
+              plain
+              size="small"
+            >
+              {{ appointmentData.serviceRecord.skinCondition }}
+            </van-tag>
+          </div>
+          <div v-if="appointmentData.serviceRecord.remark" class="record-row remark">
+            <span class="record-label">服务备注</span>
+            <div class="remark-content">{{ appointmentData.serviceRecord.remark }}</div>
+          </div>
+          <div v-if="appointmentData.serviceRecord.nextSuggestion" class="suggestion-row">
+            <van-icon name="bulikele" size="14" color="#ff976a" />
+            <span>{{ appointmentData.serviceRecord.nextSuggestion }}</span>
+          </div>
+          <div class="record-time">
+            <van-icon name="clock-o" size="12" color="#999" />
+            记录时间：{{ appointmentData.serviceRecord.createdAt }}
+          </div>
+        </div>
+      </XhCard>
+    </div>
+
     <!-- 底部操作栏 -->
     <div class="bottom-action-bar">
-      <template v-if="appointmentData.status === 'pending'">
-        <van-button round size="large" plain class="btn-modify" icon="edit" @click="openModifyPopup">
-          申请修改
-        </van-button>
-        <van-button round size="large" type="primary" class="btn-start" @click="startService">
-          开始服务
+      <template v-if="appointmentData.status === 'pending_confirm'">
+        <van-button round size="large" type="success" class="btn-confirm" @click="confirmAppointment">
+          确认预约
         </van-button>
       </template>
-      <template v-else-if="appointmentData.status === 'in_service'">
-        <van-button round size="large" plain class="btn-modify" icon="edit" @click="openModifyPopup">
-          申请修改
-        </van-button>
-        <van-button round size="large" type="primary" class="btn-complete" @click="completeService">
-          完成服务
-        </van-button>
-      </template>
-      <template v-else-if="appointmentData.status === 'modifying'">
-        <van-button round size="large" plain disabled class="btn-disabled">
-          等待审核中，暂不可操作
+      <template v-else-if="appointmentData.status === 'confirmed'">
+        <van-button round size="large" type="primary" class="btn-record" @click="goToServiceRecordForm">
+          填写服务记录
         </van-button>
       </template>
       <template v-else-if="appointmentData.status === 'completed'">
-        <van-button round size="large" plain class="btn-review" @click="showToast('评价功能开发中')">
-          查看评价
+        <van-button round size="large" plain disabled class="btn-disabled">
+          服务已完成
+        </van-button>
+      </template>
+      <template v-else-if="appointmentData.status === 'cancelled'">
+        <van-button round size="large" plain disabled class="btn-disabled">
+          预约已取消
         </van-button>
       </template>
     </div>
@@ -617,6 +625,24 @@ const completeService = async () => {
   border: none !important;
   color: #999 !important;
   font-size: 13px;
+}
+
+.btn-confirm {
+  flex: 1;
+  background: #07c160 !important;
+  border: none !important;
+  color: #fff !important;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.btn-record {
+  flex: 1;
+  background: linear-gradient(135deg, #ff6b81, #ff8e9e) !important;
+  border: none !important;
+  color: #fff !important;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 /* 底部占位 */
